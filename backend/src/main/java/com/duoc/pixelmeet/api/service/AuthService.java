@@ -36,16 +36,18 @@ public class AuthService {
     private final UsuarioRepository usuarios;
     private final RolRepository roles;
     private final PasswordEncoder passwordEncoder;
+    private final AliasUsuarios alias;
 
     public AuthService(AuthenticationManager authenticationManager, JwtService jwtService,
                        LoginAttemptService intentos, UsuarioRepository usuarios, RolRepository roles,
-                       PasswordEncoder passwordEncoder) {
+                       PasswordEncoder passwordEncoder, AliasUsuarios alias) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.intentos = intentos;
         this.usuarios = usuarios;
         this.roles = roles;
         this.passwordEncoder = passwordEncoder;
+        this.alias = alias;
     }
 
     /** Valida las credenciales contra la BD (BCrypt) y emite un JWT. */
@@ -83,7 +85,7 @@ public class AuthService {
             throw new ConflictoException("correo", "El correo ya está registrado");
         }
         Usuario u = new Usuario(correo, correo, passwordEncoder.encode(req.password()), req.nombre().trim(),
-                aliasDisponible(correo));
+                alias.disponible(correo));
         u.agregarRol(roles.findByNombre(Rol.USER).orElseThrow());
         return UsuarioDto.desde(usuarios.save(u));
     }
@@ -91,19 +93,5 @@ public class AuthService {
     @Transactional(readOnly = true)
     public UsuarioDto actual(String username) {
         return usuarios.findByUsernameIgnoreCase(username).map(UsuarioDto::desde).orElseThrow();
-    }
-
-    private String aliasDisponible(String correo) {
-        String base = correo.substring(0, correo.indexOf('@')).replaceAll("[^A-Za-z0-9_]", "_");
-        if (base.length() < 3) {
-            base = (base + "___").substring(0, 3);
-        }
-        base = base.length() > 16 ? base.substring(0, 16) : base;
-        String alias = base;
-        int n = 1;
-        while (usuarios.existsByNombreUsuarioIgnoreCase(alias)) {
-            alias = base + "_" + n++;
-        }
-        return alias;
     }
 }

@@ -1,7 +1,7 @@
 # PixelMeet · SQA_Exp1_S2
 
-Actividad sumativa **"Investigando y evaluando la seguridad en aplicaciones web"**
-(ISY2202 · Seguridad y Calidad en el Desarrollo de Software · Duoc UC · Experiencia 2, Semana 5).
+Actividad formativa **"Desarrollando pruebas unitarias para asegurar la calidad de la aplicación web"**
+(ISY2202 · Seguridad y Calidad en el Desarrollo de Software · Duoc UC · Experiencia 3, Semana 6).
 
 PixelMeet reúne los eventos de la comunidad gamer. En la semana 1 era una sola aplicación Thymeleaf
 con datos en memoria; en las semanas 2 y 3 se separó en frontend y API con JWT, roles, MySQL, HTTPS
@@ -12,6 +12,10 @@ En la **semana 5** se agregan, como funcionalidades privadas, **fotos y videos**
 **OWASP Dependency-Check** (herramienta seleccionada), SonarQube, OWASP ZAP y Greenbone OpenVAS
 (ver [Evaluación de seguridad (semana 5)](#evaluación-de-seguridad-semana-5)). Informe:
 [`docs/Exp2_S5_Grupo20_informe.pdf`](docs/Exp2_S5_Grupo20_informe.pdf).
+En la **semana 6** se agrega la **gestión de usuarios y administradores** (privada, solo ADMIN) y cada clase
+del frontend y del backend tiene su clase de prueba JUnit, con **cobertura sobre 90 %** verificada por
+JaCoCo (ver [Pruebas](#pruebas)). Evidencias:
+[`docs/Exp3_S6_Grupo20_evidencias.pdf`](docs/Exp3_S6_Grupo20_evidencias.pdf).
 
 ## Arquitectura
 
@@ -57,7 +61,7 @@ directas. MySQL no publica puertos y su red está marcada como `internal`, sin s
 | Registro de cuenta (rol USER) | `/registro` | `POST /api/auth/registro` | Pública |
 | Perfil del usuario | `/perfil` | `GET/PUT /api/perfil` | Privada (JWT) |
 | Datos del usuario del token | — | `GET /api/auth/me` | Privada (JWT) |
-| Listado de usuarios | `/admin/usuarios` | `GET /api/admin/usuarios` | Solo **ADMIN** |
+| **Gestionar usuarios y administradores**: listar, crear, editar (nombre, correo, rol, estado y contraseña), activar o desactivar y eliminar. Un ADMIN no puede quitarse su rol, desactivarse ni eliminarse; siempre queda un ADMIN activo; las cuentas con actividad se desactivan en vez de eliminarse | `/admin/usuarios`, `…/nuevo`, `…/{id}/editar`, `…/{id}/eliminar` | `GET/POST /api/admin/usuarios`, `GET/PUT/DELETE /api/admin/usuarios/{id}` | Solo **ADMIN** |
 
 Cualquier otra ruta de la API responde 401 sin token o 403 con token (`denyAll`).
 
@@ -181,17 +185,35 @@ En Windows se usa `.\mvnw.cmd` y las variables se definen con `$env:VARIABLE="va
 ## Pruebas
 
 ```bash
-cd backend  && ./mvnw clean verify    # 84 pruebas (H2 en memoria, no requiere MySQL)
-cd frontend && ./mvnw clean verify    # 70 pruebas (API simulada)
+cd backend  && ./mvnw clean verify    # 310 pruebas (H2 en memoria, no requiere MySQL)
+cd frontend && ./mvnw clean verify    # 249 pruebas (API simulada)
 ```
 
-Qué cubren:
+`verify` ejecuta las pruebas (JUnit 5, Mockito, AssertJ y Spring Test, incluidos en
+`spring-boot-starter-test`), genera el reporte de cobertura de **JaCoCo** en `target/site/jacoco/index.html`
+y **falla si la cobertura de líneas o de instrucciones baja del 90 %** (propiedad `cobertura.minima` del `pom.xml`).
+
+| Capa | Clases | Clases de prueba | Pruebas | Líneas | Instrucciones | Ramas |
+|---|---|---|---|---|---|---|
+| Backend | 66 | 73 | 310 | 99,3 % | 99,5 % | 97,4 % |
+| Frontend | 25 | 28 | 249 | 99,6 % | 99,8 % | 98,6 % |
+
+- **Una clase de prueba por clase** (`<Clase>Test`, mismo paquete). La prueba global de cada aplicación es
+  `PixelMeetApiApplicationTests` / `PixelMeetWebApplicationTests` (`contextLoads()`).
+- Estructura **Arrange · Act · Assert**. Servicios, controladores y filtros con Mockito; repositorios con
+  `@DataJpaTest`; el cliente HTTP del frontend contra un servidor HTTP simulado.
+- Solo queda sin cubrir el método `main` de cada aplicación y algunas validaciones defensivas inalcanzables.
+
+Qué cubren, entre otros:
 
 - **Autenticación:** login correcto con los 3 usuarios, por usuario y por correo; credenciales
   inválidas con un mensaje genérico; bloqueo tras 5 intentos fallidos (429); registro, duplicados
   y claves débiles; intento de escalar a rol ADMIN desde el registro.
 - **JWT:** rechazo de tokens sin firma, alterados, firmados con otra clave, vencidos o de otro emisor.
 - **Autorización:** rutas públicas sin token; rutas privadas con 401; `/api/admin/**` con 403 para USER.
+- **Gestión de usuarios:** alta, edición, desactivación y eliminación; correo duplicado (409); contraseña
+  débil u omitida; un ADMIN no puede quitarse su rol, desactivarse ni eliminarse; siempre queda un ADMIN
+  activo; cuentas con actividad no se eliminan; sin CSRF o con rol USER se rechaza.
 - **Fotos y videos:** solo el dueño del evento o un ADMIN; archivos que no son imagen aunque digan
   `image/png`, imágenes de más de 4000 px, media de otro evento (IDOR), enlaces de video fuera de la
   lista blanca (`javascript:`, `http://`, dominios parecidos).

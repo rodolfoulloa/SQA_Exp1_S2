@@ -15,4 +15,6 @@ public interface MediaEventoRepository extends JpaRepository<MediaEvento, Long> 
 
     /** Busca el contenido dentro del evento indicado: evita acceder a media de otro evento por su id. */
     Optional<MediaEvento> findByIdAndEventoId(Long id, Long eventoId);
+
+    boolean existsBySubidoPorId(Long usuarioId);
 }

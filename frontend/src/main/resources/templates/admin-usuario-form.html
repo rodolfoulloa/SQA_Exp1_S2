@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(~{::title})}">
+    <title>Usuario | PixelMeet</title>
+</head>
+<body>
+<nav th:replace="~{fragments :: navbar}"></nav>
+
+<main class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-6">
+            <a th:href="@{/admin/usuarios}">&larr; Volver a la gestión de usuarios</a>
+            <h1 class="mt-2 mb-3" th:text="${usuario} ? 'Editar usuario' : 'Nuevo usuario'">Nuevo usuario</h1>
+            <p class="text-body-secondary" th:if="${usuario}">
+                Cuenta <strong th:text="${usuario.username}">usuario</strong> (#<span th:text="${usuario.id}">1</span>)
+            </p>
+
+            <form th:action="${usuario} ? @{/admin/usuarios/{id}(id=${usuario.id})} : @{/admin/usuarios}"
+                  th:object="${usuarioForm}" method="post" novalidate>
+                <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}" role="alert">
+                    <span th:each="e : ${#fields.globalErrors()}" th:text="${e}">Error</span>
+                </div>
+                <div class="mb-3">
+                    <label for="nombre" class="form-label">Nombre</label>
+                    <input type="text" class="form-control" id="nombre" th:field="*{nombre}" maxlength="60"
+                           th:errorclass="is-invalid">
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}"></div>
+                </div>
+                <div class="mb-3">
+                    <label for="correo" class="form-label">Correo electrónico</label>
+                    <input type="email" class="form-control" id="correo" th:field="*{correo}" maxlength="100"
+                           autocomplete="off" th:errorclass="is-invalid">
+                    <div class="form-text" th:unless="${usuario}">El correo será el nombre de inicio de sesión.</div>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('correo')}" th:errors="*{correo}"></div>
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label"
+                           th:text="${usuario} ? 'Nueva contraseña (opcional)' : 'Contraseña'">Contraseña</label>
+                    <input type="password" class="form-control" id="password" th:field="*{password}" maxlength="64"
+                           autocomplete="new-password" th:errorclass="is-invalid">
+                    <div class="form-text"
+                         th:text="${usuario} ? 'Déjala en blanco para conservar la actual. Mínimo 8 caracteres, con letras y números.' : 'Mínimo 8 caracteres, con letras y números.'">
+                        Mínimo 8 caracteres, con letras y números.</div>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+                </div>
+                <div class="mb-3">
+                    <label for="confirmarPassword" class="form-label">Confirmar contraseña</label>
+                    <input type="password" class="form-control" id="confirmarPassword" th:field="*{confirmarPassword}"
+                           maxlength="64" autocomplete="new-password" th:errorclass="is-invalid">
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('confirmarPassword')}"
+                         th:errors="*{confirmarPassword}"></div>
+                </div>
+
+                <fieldset class="mb-3">
+                    <legend class="form-label fs-6">Permisos y estado</legend>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="admin" th:field="*{admin}"
+                               th:errorclass="is-invalid">
+                        <label class="form-check-label" for="admin">Administrador (rol ADMIN)</label>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('admin')}" th:errors="*{admin}"></div>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="activo" th:field="*{activo}"
+                               th:errorclass="is-invalid">
+                        <label class="form-check-label" for="activo">Cuenta activa (puede iniciar sesión)</label>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('activo')}" th:errors="*{activo}"></div>
+                    </div>
+                    <div class="form-text" th:if="${esUnoMismo}">
+                        Es tu cuenta: no puedes quitarte el rol de administrador ni desactivarla.</div>
+                    <div class="form-text" th:unless="${esUnoMismo}">
+                        Todos los usuarios tienen el rol USER. Siempre debe quedar al menos un administrador activo.</div>
+                </fieldset>
+
+                <button type="submit" class="btn btn-primary"
+                        th:text="${usuario} ? 'Guardar cambios' : 'Crear usuario'">Crear usuario</button>
+                <a class="btn btn-outline-secondary" th:href="@{/admin/usuarios}">Cancelar</a>
+            </form>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments :: footer}"></th:block>
+</body>
+</html>

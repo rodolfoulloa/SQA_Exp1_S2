@@ -1,20 +1,28 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head(~{::title})}">
-    <title>Administración | PixelMeet</title>
+    <title>Gestión de usuarios | PixelMeet</title>
 </head>
 <body>
 <nav th:replace="~{fragments :: navbar}"></nav>
 
 <main class="container">
-    <h1 class="mb-1">Usuarios registrados</h1>
-    <p class="text-body-secondary">Página disponible solo para el rol ADMIN (validado en el frontend y en la API).</p>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+        <h1 class="mb-0">Gestión de usuarios</h1>
+        <a class="btn btn-primary" th:href="@{/admin/usuarios/nuevo}">Nuevo usuario</a>
+    </div>
+    <p class="text-body-secondary">Administradores y usuarios del sitio. Página disponible solo para el rol ADMIN
+        (validado en el frontend y en la API).</p>
+
+    <div class="alert alert-success" th:if="${mensaje}" th:text="${mensaje}" role="status">Listo</div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}" role="alert">Error</div>
 
     <div class="table-responsive">
         <table class="table table-striped align-middle">
             <thead>
             <tr><th scope="col">#</th><th scope="col">Usuario</th><th scope="col">Nombre</th>
-                <th scope="col">Correo</th><th scope="col">Roles</th><th scope="col">Estado</th></tr>
+                <th scope="col">Correo</th><th scope="col">Roles</th><th scope="col">Estado</th>
+                <th scope="col"><span class="visually-hidden">Acciones</span></th></tr>
             </thead>
             <tbody>
             <tr th:each="u : ${usuarios}">
@@ -22,8 +30,20 @@
                 <td th:text="${u.username}">usuario</td>
                 <td th:text="${u.nombre}">Nombre</td>
                 <td th:text="${u.email}">correo</td>
-                <td><span class="badge text-bg-info me-1" th:each="r : ${u.roles}" th:text="${r}">USER</span></td>
-                <td th:text="${u.activo} ? 'Activo' : 'Inactivo'">Activo</td>
+                <td><span class="badge me-1" th:each="r : ${u.roles}" th:text="${r}"
+                          th:classappend="${r == 'ADMIN'} ? 'text-bg-warning' : 'text-bg-info'">USER</span></td>
+                <td>
+                    <span class="badge" th:classappend="${u.activo} ? 'text-bg-success' : 'text-bg-secondary'"
+                          th:text="${u.activo} ? 'Activo' : 'Inactivo'">Activo</span>
+                </td>
+                <td class="text-nowrap text-end">
+                    <a class="btn btn-sm btn-outline-primary" th:href="@{/admin/usuarios/{id}/editar(id=${u.id})}"
+                       th:attr="aria-label='Editar ' + ${u.username}">Editar</a>
+                    <a class="btn btn-sm btn-outline-danger" th:unless="${#strings.equalsIgnoreCase(u.username, yo)}"
+                       th:href="@{/admin/usuarios/{id}/eliminar(id=${u.id})}"
+                       th:attr="aria-label='Eliminar ' + ${u.username}">Eliminar</a>
+                    <span class="badge text-bg-light" th:if="${#strings.equalsIgnoreCase(u.username, yo)}">Tu cuenta</span>
+                </td>
             </tr>
             </tbody>
         </table>

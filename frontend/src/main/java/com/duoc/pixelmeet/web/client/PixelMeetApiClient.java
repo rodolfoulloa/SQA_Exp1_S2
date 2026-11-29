@@ -25,6 +25,7 @@ import com.duoc.pixelmeet.web.client.ApiDtos.Perfil;
 import com.duoc.pixelmeet.web.client.ApiDtos.PerfilRequest;
 import com.duoc.pixelmeet.web.client.ApiDtos.RegistroRequest;
 import com.duoc.pixelmeet.web.client.ApiDtos.Usuario;
+import com.duoc.pixelmeet.web.client.ApiDtos.UsuarioAdminRequest;
 import com.duoc.pixelmeet.web.config.ApiProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -204,6 +205,26 @@ public class PixelMeetApiClient {
     public List<Usuario> usuarios(String token) {
         return ejecutar(http.get().uri("/api/admin/usuarios").headers(h -> h.setBearerAuth(token)),
                 new ParameterizedTypeReference<List<Usuario>>() { });
+    }
+
+    public Usuario usuario(long id, String token) {
+        return ejecutar(http.get().uri("/api/admin/usuarios/{id}", id).headers(h -> h.setBearerAuth(token)),
+                Usuario.class);
+    }
+
+    public Usuario crearUsuario(UsuarioAdminRequest req, String token) {
+        return ejecutar(conCsrf(http.post().uri("/api/admin/usuarios")).headers(h -> h.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON).body(req), Usuario.class);
+    }
+
+    public Usuario actualizarUsuario(long id, UsuarioAdminRequest req, String token) {
+        return ejecutar(conCsrf(http.put().uri("/api/admin/usuarios/{id}", id)).headers(h -> h.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON).body(req), Usuario.class);
+    }
+
+    public void eliminarUsuario(long id, String token) {
+        ejecutar(conCsrf(http.method(HttpMethod.DELETE).uri("/api/admin/usuarios/{id}", id))
+                .headers(h -> h.setBearerAuth(token)), Void.class);
     }
 
     // ---------------- Infraestructura ----------------

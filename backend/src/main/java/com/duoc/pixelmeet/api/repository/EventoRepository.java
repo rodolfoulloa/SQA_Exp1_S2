@@ -31,4 +31,6 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
 
     @Query("select distinct e.ciudad from Evento e order by e.ciudad")
     List<String> ciudades();
+
+    boolean existsByPublicadoPorId(Long usuarioId);
 }

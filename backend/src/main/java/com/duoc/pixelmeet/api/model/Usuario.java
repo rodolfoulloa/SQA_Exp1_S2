@@ -84,9 +84,13 @@ public class Usuario {
 
     public Long getId() { return id; }
     public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
     public String getEmail() { return email; }
     public String getPassword() { return password; }
+    public void setPassword(String passwordHash) { this.password = passwordHash; }
+    public void setEmail(String email) { this.email = email; }
     public String getNombre() { return nombre; }
+    public void setNombre(String nombre) { this.nombre = nombre; }
     public String getNombreUsuario() { return nombreUsuario; }
     public void setNombreUsuario(String nombreUsuario) { this.nombreUsuario = nombreUsuario; }
     public String getAvatar() { return avatar; }
@@ -110,5 +114,13 @@ public class Usuario {
 
     public void agregarRol(Rol rol) {
         roles.add(rol);
+    }
+
+    public void quitarRol(String nombreRol) {
+        roles.removeIf(r -> r.getNombre().equals(nombreRol));
+    }
+
+    public boolean tieneRol(String nombreRol) {
+        return roles.stream().anyMatch(r -> r.getNombre().equals(nombreRol));
     }
 }

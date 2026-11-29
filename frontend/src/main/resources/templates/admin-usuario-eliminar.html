@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(~{::title})}">
+    <title>Eliminar usuario | PixelMeet</title>
+</head>
+<body>
+<nav th:replace="~{fragments :: navbar}"></nav>
+
+<main class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-6">
+            <h1 class="mb-3">Eliminar usuario</h1>
+            <div class="alert alert-warning" role="alert">
+                <p class="mb-2">¿Seguro que quieres eliminar la cuenta
+                    <strong th:text="${usuario.username}">usuario</strong>
+                    (<span th:text="${usuario.nombre}">Nombre</span>)? Esta acción no se puede deshacer.</p>
+                <p class="mb-0 small">Si la cuenta tiene eventos, contenido o comentarios, no se eliminará:
+                    en ese caso, desactívala desde <em>Editar</em>.</p>
+            </div>
+            <form th:action="@{/admin/usuarios/{id}/eliminar(id=${usuario.id})}" method="post">
+                <button type="submit" class="btn btn-danger">Sí, eliminar</button>
+                <a class="btn btn-outline-secondary" th:href="@{/admin/usuarios}">Cancelar</a>
+            </form>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments :: footer}"></th:block>
+</body>
+</html>

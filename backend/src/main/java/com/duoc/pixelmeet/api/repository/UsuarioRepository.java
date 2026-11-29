@@ -17,4 +17,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByNombreUsuarioIgnoreCaseAndIdNot(String nombreUsuario, Long id);
 
     boolean existsByNombreUsuarioIgnoreCase(String nombreUsuario);
+
+    /** Cuenta los usuarios activos que tienen un rol (se usa para no dejar el sitio sin administradores). */
+    long countByActivoTrueAndRoles_Nombre(String rol);
 }

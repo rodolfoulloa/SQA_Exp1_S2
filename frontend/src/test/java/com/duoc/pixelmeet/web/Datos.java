@@ -21,28 +21,28 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /** Datos de prueba que simulan las respuestas de la API. */
-final class Datos {
+public final class Datos {
 
-    static final String TOKEN_GAMER = "token.gamer.firmado";
-    static final String TOKEN_ADMIN = "token.admin.firmado";
+    public static final String TOKEN_GAMER = "token.gamer.firmado";
+    public static final String TOKEN_ADMIN = "token.admin.firmado";
 
     private Datos() {
     }
 
-    static EventoResumen resumen(long id, String nombre) {
+    public static EventoResumen resumen(long id, String nombre) {
         return new EventoResumen(id, nombre, "Valorant", "Torneo", "PRESENCIAL", "Chile", "Santiago",
                 LocalDateTime.of(2026, 11, 21, 10, 0), "Resumen del evento", "$20.000", 100, true,
                 "valorant-1.svg");
     }
 
-    static EventoDetalle detalle(long id, String nombre) {
+    public static EventoDetalle detalle(long id, String nombre) {
         return new EventoDetalle(id, nombre, "Valorant", "Torneo", "PRESENCIAL", "Chile", "Santiago",
                 LocalDateTime.of(2026, 11, 21, 10, 0), "Resumen", "Descripción completa del evento",
                 "Movistar Arena", null, "Andes Esports", "Equipos de 5 jugadores", "Inscripción en línea",
                 "$20.000", 32, 1840, true, List.of("valorant-1.svg", "valorant-2.svg"));
     }
 
-    static Home home() {
+    public static Home home() {
         return new Home(List.of(resumen(1, "Copa Andina de Valorant")),
                 List.of(resumen(2, "GamerFest Lima")),
                 List.of(new Banner(1L, "NeoKeys", "Teclados con descuento", "Ver", "banner-neokeys.svg")),
@@ -50,7 +50,7 @@ final class Datos {
                         "<script>alert('xss')</script> ¡Vamos!", LocalDateTime.of(2026, 11, 20, 18, 0))));
     }
 
-    static Comunidad comunidad(boolean puedeEditar) {
+    public static Comunidad comunidad(boolean puedeEditar) {
         return new Comunidad(1L, puedeEditar,
                 List.of(new Media(7L, "FOTO", null, null, "camirojas", LocalDateTime.of(2026, 11, 20, 10, 0))),
                 List.of(new Media(8L, "VIDEO", "YOUTUBE", "dQw4w9WgXcQ", "camirojas",
@@ -60,22 +60,22 @@ final class Datos {
                 new Valoracion(4.5, 2, 4), 3);
     }
 
-    static Filtros filtros() {
+    public static Filtros filtros() {
         return new Filtros(List.of("Valorant"), List.of("Torneo"), List.of("Chile"), List.of("Santiago"),
                 List.of("PRESENCIAL", "ONLINE"));
     }
 
-    static Perfil perfil(String cuenta) {
+    public static Perfil perfil(String cuenta) {
         return new Perfil(cuenta, "Camila Rojas", "camirojas", "avatar-2", List.of("Valorant"),
                 true, false, true);
     }
 
-    static Authentication gamer() {
+    public static Authentication gamer() {
         return autenticacion(new ApiUser("gamer1", "Camila Rojas", List.of("USER"), TOKEN_GAMER,
                 Instant.now().plusSeconds(3600)), "USER");
     }
 
-    static Authentication admin() {
+    public static Authentication admin() {
         return autenticacion(new ApiUser("admin", "Administrador", List.of("ADMIN", "USER"), TOKEN_ADMIN,
                 Instant.now().plusSeconds(3600)), "ADMIN", "USER");
     }

@@ -11,4 +11,6 @@ public interface CompartidoRepository extends JpaRepository<Compartido, Long> {
     long countByEventoId(Long eventoId);
 
     List<Compartido> findTop6ByCanalOrderByCreadoEnDesc(CanalCompartir canal);
+
+    boolean existsByUsuarioId(Long usuarioId);
 }

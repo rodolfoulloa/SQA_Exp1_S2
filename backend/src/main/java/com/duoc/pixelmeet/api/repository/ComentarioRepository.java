@@ -11,4 +11,6 @@ public interface ComentarioRepository extends JpaRepository<Comentario, Long> {
     List<Comentario> findTop50ByEventoIdOrderByCreadoEnDesc(Long eventoId);
 
     Optional<Comentario> findByIdAndEventoId(Long id, Long eventoId);
+
+    boolean existsByAutorId(Long usuarioId);
 }

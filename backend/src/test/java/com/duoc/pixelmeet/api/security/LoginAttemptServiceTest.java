@@ -9,6 +9,7 @@ import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Valida el bloqueo temporal del login tras varios intentos fallidos. */
 class LoginAttemptServiceTest {
 
     /** Reloj manipulable para simular el paso del tiempo. */
@@ -44,5 +45,18 @@ class LoginAttemptServiceTest {
         s.exito("gamer2");
         s.falla("gamer2");
         assertThat(s.estaBloqueado("gamer2")).isFalse();
+    }
+
+    @Test
+    void usuarioNuloOEspaciosSeTratanComoLaMismaClave() {
+        // Arrange
+        LoginAttemptService s = new LoginAttemptService(1, Duration.ofMinutes(5), new RelojFalso());
+
+        // Act
+        s.falla(null);
+
+        // Assert
+        assertThat(s.estaBloqueado(null)).isTrue();
+        assertThat(s.estaBloqueado("  otro ")).isFalse();
     }
 }

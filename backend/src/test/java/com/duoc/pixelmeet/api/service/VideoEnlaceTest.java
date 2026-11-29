@@ -1,11 +1,13 @@
 package com.duoc.pixelmeet.api.service;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Valida la lista blanca de enlaces de video de YouTube y Vimeo. */
 class VideoEnlaceTest {
 
     @ParameterizedTest
@@ -37,5 +39,18 @@ class VideoEnlaceTest {
     })
     void rechazaTodoLoDemas(String url) {
         assertThat(VideoEnlace.reconocer(url)).isEmpty();
+    }
+
+    @Test
+    void enlaceNuloNoSeReconoceYSeIgnoranEspaciosAlRededor() {
+        // Arrange
+        String conEspacios = "  https://youtu.be/dQw4w9WgXcQ  ";
+
+        // Act
+        var resultado = VideoEnlace.reconocer(conEspacios);
+
+        // Assert
+        assertThat(resultado).contains(new VideoEnlace.Video("YOUTUBE", "dQw4w9WgXcQ"));
+        assertThat(VideoEnlace.reconocer(null)).isEmpty();
     }
 }

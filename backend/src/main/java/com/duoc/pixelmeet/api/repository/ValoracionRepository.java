@@ -15,4 +15,6 @@ public interface ValoracionRepository extends JpaRepository<Valoracion, Long> {
 
     @Query("select coalesce(avg(v.estrellas), 0) from Valoracion v where v.evento.id = :eventoId")
     double promedio(@Param("eventoId") Long eventoId);
+
+    boolean existsByUsuarioId(Long usuarioId);
 }

@@ -26,6 +26,11 @@ public final class ApiDtos {
                           List<String> roles) implements Serializable {
     }
 
+    /** [Solo ADMIN] Alta o edicion de una cuenta; al editar, una contrasena vacia conserva la actual. */
+    public record UsuarioAdminRequest(String nombre, String correo, String password, boolean admin,
+                                      boolean activo) {
+    }
+
     public record EventoResumen(Long id, String nombre, String videojuego, String tipo, String modalidad,
                                 String pais, String ciudad, LocalDateTime fechaHora, String resumen,
                                 String precio, int interesados, boolean destacado, String portada) {
