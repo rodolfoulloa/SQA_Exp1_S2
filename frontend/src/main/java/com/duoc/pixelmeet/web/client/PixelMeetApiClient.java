@@ -6,6 +6,11 @@ import com.duoc.pixelmeet.web.client.ApiDtos.ComentarioRequest;
 import com.duoc.pixelmeet.web.client.ApiDtos.CompartirRequest;
 import com.duoc.pixelmeet.web.client.ApiDtos.CompartirResultado;
 import com.duoc.pixelmeet.web.client.ApiDtos.Comunidad;
+import com.duoc.pixelmeet.web.client.ApiDtos.ComentarioModeracion;
+import com.duoc.pixelmeet.web.client.ApiDtos.DecisionRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.PanelModeracion;
+import com.duoc.pixelmeet.web.client.ApiDtos.ReporteRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.ReporteResultado;
 import com.duoc.pixelmeet.web.client.ApiDtos.Foto;
 import com.duoc.pixelmeet.web.client.ApiDtos.Media;
 import com.duoc.pixelmeet.web.client.ApiDtos.Valoracion;
@@ -182,6 +187,31 @@ public class PixelMeetApiClient {
         return ejecutar(conCsrf(http.post().uri("/api/eventos/{id}/comentarios", eventoId))
                 .headers(h -> h.setBearerAuth(token))
                 .contentType(MediaType.APPLICATION_JSON).body(new ComentarioRequest(texto)), Comentario.class);
+    }
+
+    public ReporteResultado reportarComentario(long eventoId, long comentarioId, String motivo, String token) {
+        return ejecutar(conCsrf(http.post().uri("/api/eventos/{id}/comentarios/{c}/reportes", eventoId, comentarioId))
+                .headers(h -> h.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON).body(new ReporteRequest(motivo)), ReporteResultado.class);
+    }
+
+    // ---------------- Moderacion (solo ADMIN) ----------------
+
+    public PanelModeracion panelModeracion(String estado, String token) {
+        return ejecutar(http.get().uri(u -> u.path("/api/admin/comentarios").queryParam("estado", "{e}").build(estado))
+                .headers(h -> h.setBearerAuth(token)), PanelModeracion.class);
+    }
+
+    public ComentarioModeracion aprobarComentario(long comentarioId, String motivo, String token) {
+        return ejecutar(conCsrf(http.post().uri("/api/admin/comentarios/{c}/aprobar", comentarioId))
+                .headers(h -> h.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON).body(new DecisionRequest(motivo)), ComentarioModeracion.class);
+    }
+
+    public ComentarioModeracion rechazarComentario(long comentarioId, String motivo, String token) {
+        return ejecutar(conCsrf(http.post().uri("/api/admin/comentarios/{c}/rechazar", comentarioId))
+                .headers(h -> h.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON).body(new DecisionRequest(motivo)), ComentarioModeracion.class);
     }
 
     public void eliminarComentario(long eventoId, long comentarioId, String token) {

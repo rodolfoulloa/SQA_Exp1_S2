@@ -112,6 +112,7 @@ class PixelMeetApiClientTest {
         String path = ex.getRequestURI().getPath();
         ultimoMetodo.set(ex.getRequestMethod());
         ultimaRuta.set(path);
+        ultimaQuery.set(ex.getRequestURI().getRawQuery());
         ultimoAuth.set(ex.getRequestHeaders().getFirst("Authorization"));
         ultimoCsrf.set(ex.getRequestHeaders().getFirst("X-XSRF-TOKEN") + "|"
                 + ex.getRequestHeaders().getFirst("Cookie"));
@@ -378,7 +379,8 @@ class PixelMeetApiClientTest {
     void comentarValorarYCompartirEnvianSusDatos() {
         // Arrange
         programar("/api/eventos/5/comentarios", 201,
-                "{\"id\":3,\"autor\":\"camirojas\",\"texto\":\"Hola\",\"puedeEliminar\":true}");
+                "{\"id\":3,\"autor\":\"camirojas\",\"texto\":\"Hola\",\"puedeEliminar\":true,"
+                        + "\"estado\":\"PUBLICADO\",\"puedeReportar\":false}");
         programar("/api/eventos/5/valoracion", 200, "{\"promedio\":4.5,\"total\":2,\"miValoracion\":5}");
         programar("/api/eventos/5/compartir", 200, "{\"vecesCompartido\":4}");
 
@@ -427,6 +429,147 @@ class PixelMeetApiClientTest {
         assertThat(metodoCrear).isEqualTo("POST");
         assertThat(ultimoMetodo.get()).isEqualTo("DELETE");
         assertThat(ultimoAuth.get()).isEqualTo("Bearer " + JWT);
+    }
+
+    // ---------------- Moderacion de comentarios ----------------
+
+    private static final String MODERADO_JSON = "{\"id\":3,\"eventoId\":5,\"evento\":\"Copa\",\"autor\":\"diegomz\","
+            + "\"autorCuenta\":\"gamer2\",\"texto\":\"hola\",\"creadoEn\":\"2026-11-20T11:00:00\","
+            + "\"estado\":\"%s\",\"reportes\":2,\"motivosReporte\":[\"SPAM\",\"OFENSIVO\"],"
+            + "\"moderadoPor\":\"admin\",\"moderadoEn\":\"2026-11-21T09:30:00\",\"motivoModeracion\":%s}";
+
+    @Test
+    void comentarioEnRevisionSeLeeConSuEstado() {
+        // Arrange
+        programar("/api/eventos/5/comentarios", 201, "{\"id\":4,\"autor\":\"camirojas\",\"texto\":\"idiota\","
+                + "\"puedeEliminar\":true,\"estado\":\"EN_REVISION\",\"puedeReportar\":false}");
+
+        // Act
+        ApiDtos.Comentario c = client.comentar(5, "idiota", JWT);
+
+        // Assert
+        assertThat(c.enRevision()).isTrue();
+        assertThat(c.puedeReportar()).isFalse();
+    }
+
+    @Test
+    void reportarComentarioEnviaElMotivoConJwtYCsrf() {
+        // Arrange
+        programar("/api/eventos/5/comentarios/3/reportes", 201, "{\"reportes\":3,\"enRevision\":true}");
+
+        // Act
+        ApiDtos.ReporteResultado r = client.reportarComentario(5, 3, "SPAM", JWT);
+
+        // Assert
+        assertThat(r.reportes()).isEqualTo(3);
+        assertThat(r.enRevision()).isTrue();
+        assertThat(ultimoMetodo.get()).isEqualTo("POST");
+        assertThat(ultimaRuta.get()).isEqualTo("/api/eventos/5/comentarios/3/reportes");
+        assertThat(ultimoAuth.get()).isEqualTo("Bearer " + JWT);
+        assertThat(ultimoCsrf.get()).isEqualTo("tok-123|XSRF-TOKEN=tok-123");
+        assertThat(ultimoCuerpo.get()).isEqualTo("{\"motivo\":\"SPAM\"}");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"409, VALIDACION", "400, VALIDACION", "404, NO_ENCONTRADO", "403, PROHIBIDO"})
+    void reporteRechazadoSeTraduce(int estado, ApiException.Tipo esperado) {
+        // Arrange
+        programar("/api/eventos/5/comentarios/3/reportes", estado,
+                "{\"estado\":" + estado + ",\"mensaje\":\"Ya reportaste este comentario\"}");
+
+        // Act + Assert
+        assertThatThrownBy(() -> client.reportarComentario(5, 3, "SPAM", JWT))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getTipo()).isEqualTo(esperado);
+                    assertThat(e.getMessage()).isEqualTo("Ya reportaste este comentario");
+                });
+    }
+
+    @Test
+    void panelDeModeracionEnviaElEstadoCodificadoYElJwt() {
+        // Arrange
+        programar("/api/admin/comentarios", 200, "{\"estado\":\"EN_REVISION\",\"totales\":{\"EN_REVISION\":1,"
+                + "\"PUBLICADO\":4,\"RECHAZADO\":0},\"comentarios\":[" + MODERADO_JSON.formatted("EN_REVISION", "null")
+                + "]}");
+
+        // Act
+        ApiDtos.PanelModeracion panel = client.panelModeracion("EN_REVISION", JWT);
+        String query = ultimaQuery.get();
+        client.panelModeracion("A&estado=PUBLICADO", JWT);
+
+        // Assert
+        assertThat(query).isEqualTo("estado=EN_REVISION");
+        assertThat(ultimaQuery.get()).isEqualTo("estado=A%26estado%3DPUBLICADO");
+        assertThat(ultimoMetodo.get()).isEqualTo("GET");
+        assertThat(ultimoAuth.get()).isEqualTo("Bearer " + JWT);
+        assertThat(panel.totales()).containsEntry("PUBLICADO", 4L);
+        assertThat(panel.comentarios()).singleElement().satisfies(c -> {
+            assertThat(c.autorCuenta()).isEqualTo("gamer2");
+            assertThat(c.reportes()).isEqualTo(2);
+            assertThat(c.motivosReporte()).containsExactly("SPAM", "OFENSIVO");
+            assertThat(c.motivoModeracion()).isNull();
+        });
+    }
+
+    @Test
+    void aprobarYRechazarEnvianLaDecisionConJwtYCsrf() {
+        // Arrange
+        programar("/api/admin/comentarios/3/aprobar", 200, MODERADO_JSON.formatted("PUBLICADO", "null"));
+        programar("/api/admin/comentarios/3/rechazar", 200, MODERADO_JSON.formatted("RECHAZADO", "\"Insultos\""));
+
+        // Act
+        ApiDtos.ComentarioModeracion aprobado = client.aprobarComentario(3, null, JWT);
+        String rutaAprobar = ultimaRuta.get();
+        String cuerpoAprobar = ultimoCuerpo.get();
+        ApiDtos.ComentarioModeracion rechazado = client.rechazarComentario(3, "Insultos", JWT);
+
+        // Assert
+        assertThat(aprobado.estado()).isEqualTo("PUBLICADO");
+        assertThat(rutaAprobar).isEqualTo("/api/admin/comentarios/3/aprobar");
+        assertThat(cuerpoAprobar).doesNotContain("Insultos");
+        assertThat(rechazado.estado()).isEqualTo("RECHAZADO");
+        assertThat(rechazado.motivoModeracion()).isEqualTo("Insultos");
+        assertThat(ultimaRuta.get()).isEqualTo("/api/admin/comentarios/3/rechazar");
+        assertThat(ultimoMetodo.get()).isEqualTo("POST");
+        assertThat(ultimoCuerpo.get()).isEqualTo("{\"motivo\":\"Insultos\"}");
+        assertThat(ultimoAuth.get()).isEqualTo("Bearer " + JWT);
+        assertThat(ultimoCsrf.get()).isEqualTo("tok-123|XSRF-TOKEN=tok-123");
+    }
+
+    @Test
+    void erroresDeModeracionSeTraducen() {
+        // Arrange
+        programar("/api/admin/comentarios/3/aprobar", 409,
+                "{\"estado\":409,\"mensaje\":\"El comentario ya está publicado\"}");
+        programar("/api/admin/comentarios", 403, "{\"estado\":403,\"mensaje\":\"Acceso denegado\"}");
+        // /api/admin/comentarios/99/rechazar no esta programada: el servidor responde 404.
+
+        // Act + Assert
+        assertThatThrownBy(() -> client.aprobarComentario(3, null, JWT))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getTipo()).isEqualTo(ApiException.Tipo.VALIDACION);
+                    assertThat(e.getMessage()).isEqualTo("El comentario ya está publicado");
+                });
+        assertThatThrownBy(() -> client.rechazarComentario(99, "x", JWT))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.getTipo()).isEqualTo(ApiException.Tipo.NO_ENCONTRADO));
+        assertThatThrownBy(() -> client.panelModeracion("EN_REVISION", JWT))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.getTipo()).isEqualTo(ApiException.Tipo.PROHIBIDO));
+    }
+
+    @Test
+    void sinTokenCsrfNoSeEnviaLaDecision() {
+        // Arrange
+        modoCsrf.set("sinCookie");
+
+        // Act + Assert
+        assertThatThrownBy(() -> client.rechazarComentario(3, "x", JWT))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.getTipo()).isEqualTo(ApiException.Tipo.NO_DISPONIBLE));
+        assertThatThrownBy(() -> client.reportarComentario(5, 3, "SPAM", JWT))
+                .isInstanceOf(ApiException.class);
+        assertThat(ultimaRuta.get()).isNull();
     }
 
     // ---------------- Traduccion de errores ----------------

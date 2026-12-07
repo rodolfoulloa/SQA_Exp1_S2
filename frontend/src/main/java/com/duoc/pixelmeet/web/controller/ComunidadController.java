@@ -1,8 +1,11 @@
 package com.duoc.pixelmeet.web.controller;
 
+import com.duoc.pixelmeet.web.client.ApiDtos.Comentario;
 import com.duoc.pixelmeet.web.client.ApiDtos.Foto;
+import com.duoc.pixelmeet.web.client.ApiDtos.ReporteResultado;
 import com.duoc.pixelmeet.web.client.ApiException;
 import com.duoc.pixelmeet.web.client.PixelMeetApiClient;
+import com.duoc.pixelmeet.web.form.Catalogos;
 import com.duoc.pixelmeet.web.security.SesionUsuario;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
@@ -95,10 +98,30 @@ public class ComunidadController {
     public String comentar(@PathVariable long id, @RequestParam(defaultValue = "") String texto,
                            RedirectAttributes redirect) {
         try {
-            api.comentar(id, texto, SesionUsuario.token());
+            Comentario c = api.comentar(id, texto, SesionUsuario.token());
+            if (c != null && c.enRevision()) {
+                return ok(id, redirect, "Tu comentario quedó en revisión: podría contener lenguaje ofensivo o "
+                        + "contenido ilegal. Un administrador lo revisará antes de publicarlo.", "comentarios");
+            }
             return ok(id, redirect, "Comentario publicado", "comentarios");
         } catch (ApiException ex) {
             redirect.addFlashAttribute("textoComentario", texto);
+            return errorApi(id, redirect, ex, "comentarios");
+        }
+    }
+
+    @PostMapping("/comentarios/{comentarioId}/reportar")
+    public String reportarComentario(@PathVariable long id, @PathVariable long comentarioId,
+                                     @RequestParam(defaultValue = "") String motivo, RedirectAttributes redirect) {
+        if (!Catalogos.MOTIVOS_REPORTE.containsKey(motivo)) {
+            return error(id, redirect, "Selecciona un motivo válido para el reporte", "comentarios");
+        }
+        try {
+            ReporteResultado r = api.reportarComentario(id, comentarioId, motivo, SesionUsuario.token());
+            return ok(id, redirect, r.enRevision()
+                    ? "Gracias por tu reporte. El comentario quedó oculto hasta que un administrador lo revise."
+                    : "Gracias por tu reporte. Un administrador lo revisará si recibe más reportes.", "comentarios");
+        } catch (ApiException ex) {
             return errorApi(id, redirect, ex, "comentarios");
         }
     }

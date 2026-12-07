@@ -6,10 +6,13 @@ import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirRequest;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirResultadoDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.EventoComunidadDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.MediaDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ReporteRequest;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ReporteResultadoDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.ValoracionDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.ValoracionRequest;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.VideoRequest;
 import com.duoc.pixelmeet.api.model.CanalCompartir;
+import com.duoc.pixelmeet.api.model.MotivoReporte;
 import com.duoc.pixelmeet.api.service.ComunidadService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -123,7 +126,8 @@ class ComunidadControllerTest {
     @Test
     void comentarValorarYCompartirDelegaEnElServicio() {
         // Arrange
-        ComentarioDto comentario = new ComentarioDto(7L, "camirojas", "avatar-2", "Hola", ahora, true);
+        ComentarioDto comentario = new ComentarioDto(7L, "camirojas", "avatar-2", "Hola", ahora, true,
+                "PUBLICADO", false);
         ValoracionDto valoracion = new ValoracionDto(4.0, 1, 4);
         CompartirRequest compartir = new CompartirRequest(CanalCompartir.SITIO, "Vamos");
         when(comunidad.comentar(1L, "gamer1", "Hola")).thenReturn(comentario);
@@ -139,5 +143,18 @@ class ComunidadControllerTest {
         assertThat(r1).isSameAs(comentario);
         assertThat(r2).isSameAs(valoracion);
         assertThat(r3.vecesCompartido()).isEqualTo(3);
+    }
+
+    @Test
+    void reportarComentarioDelegaEnElServicioConElMotivo() {
+        // Arrange
+        ReporteResultadoDto resultado = new ReporteResultadoDto(3, true);
+        when(comunidad.reportarComentario(1L, 7L, "gamer1", MotivoReporte.ILEGAL)).thenReturn(resultado);
+
+        // Act
+        ReporteResultadoDto res = controller.reportarComentario(1L, 7L, new ReporteRequest(MotivoReporte.ILEGAL), auth);
+
+        // Assert
+        assertThat(res).isSameAs(resultado);
     }
 }

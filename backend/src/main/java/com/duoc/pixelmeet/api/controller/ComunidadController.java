@@ -1,5 +1,7 @@
 package com.duoc.pixelmeet.api.controller;
 
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ReporteRequest;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ReporteResultadoDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.ComentarioDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.ComentarioRequest;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirRequest;
@@ -89,6 +91,14 @@ public class ComunidadController {
     public ComentarioDto comentar(@PathVariable Long id, @Valid @RequestBody ComentarioRequest req,
                                   Authentication auth) {
         return comunidad.comentar(id, auth.getName(), req.texto());
+    }
+
+    /** Reportar un comentario ofensivo o ilegal: con 3 reportes se oculta hasta que un ADMIN lo revise. */
+    @PostMapping("/comentarios/{comentarioId}/reportes")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReporteResultadoDto reportarComentario(@PathVariable Long id, @PathVariable Long comentarioId,
+                                                  @Valid @RequestBody ReporteRequest req, Authentication auth) {
+        return comunidad.reportarComentario(id, comentarioId, auth.getName(), req.motivo());
     }
 
     @DeleteMapping("/comentarios/{comentarioId}")

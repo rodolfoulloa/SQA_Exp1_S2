@@ -11,6 +11,7 @@ import com.duoc.pixelmeet.api.repository.ComentarioRepository;
 import com.duoc.pixelmeet.api.repository.CompartidoRepository;
 import com.duoc.pixelmeet.api.repository.EventoRepository;
 import com.duoc.pixelmeet.api.repository.MediaEventoRepository;
+import com.duoc.pixelmeet.api.repository.ReporteComentarioRepository;
 import com.duoc.pixelmeet.api.repository.RolRepository;
 import com.duoc.pixelmeet.api.repository.UsuarioRepository;
 import com.duoc.pixelmeet.api.repository.ValoracionRepository;
@@ -58,6 +59,8 @@ class AdminServiceTest {
     private CompartidoRepository compartidos;
     @Mock
     private MediaEventoRepository media;
+    @Mock
+    private ReporteComentarioRepository reportes;
 
     private AdminService servicio;
 
@@ -67,7 +70,7 @@ class AdminServiceTest {
     @BeforeEach
     void preparar() {
         servicio = new AdminService(usuarios, roles, passwordEncoder, alias, eventos, comentarios, valoraciones,
-                compartidos, media);
+                compartidos, media, reportes);
         lenient().when(roles.findByNombre(Rol.USER)).thenReturn(Optional.of(rolUser));
         lenient().when(roles.findByNombre(Rol.ADMIN)).thenReturn(Optional.of(rolAdmin));
     }
@@ -360,10 +363,11 @@ class AdminServiceTest {
         // Assert
         verify(usuarios).delete(gamer);
         verify(compartidos).existsByUsuarioId(4L);
+        verify(reportes).existsByUsuarioId(4L);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"eventos", "media", "comentarios", "valoraciones", "compartidos"})
+    @ValueSource(strings = {"eventos", "media", "comentarios", "valoraciones", "compartidos", "reportes"})
     void unUsuarioConActividadNoSeElimina(String actividad) {
         // Arrange
         Usuario gamer = usuario(4, "gamer@correo.cl", "gamer@correo.cl", false);
@@ -373,7 +377,8 @@ class AdminServiceTest {
             case "media" -> when(media.existsBySubidoPorId(4L)).thenReturn(true);
             case "comentarios" -> when(comentarios.existsByAutorId(4L)).thenReturn(true);
             case "valoraciones" -> when(valoraciones.existsByUsuarioId(4L)).thenReturn(true);
-            default -> when(compartidos.existsByUsuarioId(4L)).thenReturn(true);
+            case "compartidos" -> when(compartidos.existsByUsuarioId(4L)).thenReturn(true);
+            default -> when(reportes.existsByUsuarioId(4L)).thenReturn(true);
         }
 
         // Act / Assert

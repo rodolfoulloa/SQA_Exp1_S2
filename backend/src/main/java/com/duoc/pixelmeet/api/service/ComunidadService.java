@@ -6,7 +6,9 @@ import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirRequest;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirResultadoDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.EventoComunidadDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.MediaDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ReporteResultadoDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.ValoracionDto;
+import com.duoc.pixelmeet.api.exception.ConflictoException;
 import com.duoc.pixelmeet.api.exception.RecursoNoEncontradoException;
 import com.duoc.pixelmeet.api.exception.ValidacionException;
 import com.duoc.pixelmeet.api.model.CanalCompartir;
@@ -14,6 +16,8 @@ import com.duoc.pixelmeet.api.model.Comentario;
 import com.duoc.pixelmeet.api.model.Compartido;
 import com.duoc.pixelmeet.api.model.Evento;
 import com.duoc.pixelmeet.api.model.MediaEvento;
+import com.duoc.pixelmeet.api.model.MotivoReporte;
+import com.duoc.pixelmeet.api.model.ReporteComentario;
 import com.duoc.pixelmeet.api.model.Rol;
 import com.duoc.pixelmeet.api.model.TipoMedia;
 import com.duoc.pixelmeet.api.model.Usuario;
@@ -22,8 +26,12 @@ import com.duoc.pixelmeet.api.repository.ComentarioRepository;
 import com.duoc.pixelmeet.api.repository.CompartidoRepository;
 import com.duoc.pixelmeet.api.repository.EventoRepository;
 import com.duoc.pixelmeet.api.repository.MediaEventoRepository;
+import com.duoc.pixelmeet.api.repository.ReporteComentarioRepository;
 import com.duoc.pixelmeet.api.repository.UsuarioRepository;
 import com.duoc.pixelmeet.api.repository.ValoracionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +54,10 @@ public class ComunidadService {
 
     static final int MAX_FOTOS = 10;
     static final int MAX_VIDEOS = 5;
+    /** Con esta cantidad de reportes de usuarios distintos, un comentario se oculta y pasa a revision. */
+    static final int REPORTES_PARA_REVISION = 3;
+
+    private static final Logger log = LoggerFactory.getLogger(ComunidadService.class);
 
     private final EventoRepository eventos;
     private final UsuarioRepository usuarios;
@@ -55,10 +67,13 @@ public class ComunidadService {
     private final CompartidoRepository compartidos;
     private final AlmacenFotos almacen;
     private final Clock clock;
+    private final ReporteComentarioRepository reportes;
+    private final FiltroContenido filtro;
 
     public ComunidadService(EventoRepository eventos, UsuarioRepository usuarios, MediaEventoRepository media,
                             ComentarioRepository comentarios, ValoracionRepository valoraciones,
-                            CompartidoRepository compartidos, AlmacenFotos almacen, Clock clock) {
+                            CompartidoRepository compartidos, AlmacenFotos almacen, Clock clock,
+                            ReporteComentarioRepository reportes, FiltroContenido filtro) {
         this.eventos = eventos;
         this.usuarios = usuarios;
         this.media = media;
@@ -67,6 +82,8 @@ public class ComunidadService {
         this.compartidos = compartidos;
         this.almacen = almacen;
         this.clock = clock;
+        this.reportes = reportes;
+        this.filtro = filtro;
     }
 
     // ---------------- Lectura ----------------
@@ -78,8 +95,8 @@ public class ComunidadService {
         List<MediaEvento> todo = media.findByEventoIdOrderByCreadoEnAsc(eventoId);
         List<MediaDto> fotos = todo.stream().filter(m -> m.getTipo() == TipoMedia.FOTO).map(ComunidadService::dto).toList();
         List<MediaDto> videos = todo.stream().filter(m -> m.getTipo() == TipoMedia.VIDEO).map(ComunidadService::dto).toList();
-        List<ComentarioDto> lista = comentarios.findTop50ByEventoIdOrderByCreadoEnDesc(eventoId).stream()
-                .map(c -> dto(c, puedeEliminar(c, usuario))).toList();
+        List<ComentarioDto> lista = comentarios.visiblesPara(eventoId, usuario.getId(), PageRequest.of(0, 50)).stream()
+                .map(c -> dto(c, usuario)).toList();
         return new EventoComunidadDto(eventoId, puedeEditar(evento, usuario), fotos, videos, lista,
                 valoracion(eventoId, usuario), compartidos.countByEventoId(eventoId));
     }
@@ -178,8 +195,40 @@ public class ComunidadService {
         if (limpio.isEmpty()) {
             throw new ValidacionException("texto", "El comentario no puede estar vacío");
         }
-        Comentario c = comentarios.save(new Comentario(evento, usuario, limpio, LocalDateTime.now(clock)));
-        return dto(c, true);
+        Comentario nuevo = new Comentario(evento, usuario, limpio, LocalDateTime.now(clock));
+        filtro.revisar(limpio).ifPresent(categoria -> {
+            nuevo.enviarARevision("Filtro automático: " + categoria);
+            log.warn("Comentario de '{}' en el evento #{} enviado a revisión por el filtro ({})",
+                    usuario.getUsername(), eventoId, categoria);
+        });
+        Comentario c = comentarios.save(nuevo);
+        return dto(c, usuario);
+    }
+
+    /**
+     * Un usuario reporta un comentario publicado por otro. Cada usuario reporta una sola vez; al llegar a
+     * {@value #REPORTES_PARA_REVISION} reportes el comentario se oculta hasta que un administrador lo revise.
+     */
+    @Transactional
+    public ReporteResultadoDto reportarComentario(Long eventoId, Long comentarioId, String username,
+                                                  MotivoReporte motivo) {
+        Usuario usuario = usuario(username);
+        Comentario c = comentarios.findByIdAndEventoId(comentarioId, eventoId)
+                .filter(Comentario::estaPublicado)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Comentario no encontrado"));
+        if (Objects.equals(c.getAutor().getId(), usuario.getId())) {
+            throw new ValidacionException("comentario", "No puedes reportar tu propio comentario");
+        }
+        if (reportes.existsByComentarioIdAndUsuarioId(comentarioId, usuario.getId())) {
+            throw new ConflictoException("comentario", "Ya reportaste este comentario");
+        }
+        reportes.save(new ReporteComentario(c, usuario, motivo, LocalDateTime.now(clock)));
+        long total = reportes.countByComentarioId(comentarioId);
+        if (total >= REPORTES_PARA_REVISION) {
+            c.enviarARevision("Reportado por " + total + " usuarios");
+            log.warn("Comentario #{} oculto y enviado a revisión: {} reportes", comentarioId, total);
+        }
+        return new ReporteResultadoDto(total, !c.estaPublicado());
     }
 
     @Transactional
@@ -190,6 +239,7 @@ public class ComunidadService {
         if (!puedeEliminar(c, usuario)) {
             throw new AccessDeniedException("Solo el autor o un administrador pueden eliminar el comentario");
         }
+        reportes.eliminarDelComentario(c.getId());
         comentarios.delete(c);
     }
 
@@ -262,9 +312,12 @@ public class ComunidadService {
                 m.getSubidoPor().getNombreUsuario(), m.getCreadoEn());
     }
 
-    private static ComentarioDto dto(Comentario c, boolean puedeEliminar) {
+    private ComentarioDto dto(Comentario c, Usuario usuario) {
+        boolean propio = Objects.equals(c.getAutor().getId(), usuario.getId());
+        boolean puedeReportar = !propio && c.estaPublicado()
+                && !reportes.existsByComentarioIdAndUsuarioId(c.getId(), usuario.getId());
         return new ComentarioDto(c.getId(), c.getAutor().getNombreUsuario(), c.getAutor().getAvatar(),
-                c.getTexto(), c.getCreadoEn(), puedeEliminar);
+                c.getTexto(), c.getCreadoEn(), puedeEliminar(c, usuario), c.getEstado().name(), puedeReportar);
     }
 
     private static void alRevertir(Runnable accion) {

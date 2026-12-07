@@ -2,6 +2,7 @@ package com.duoc.pixelmeet.web;
 
 import com.duoc.pixelmeet.web.client.ApiDtos.CompartirResultado;
 import com.duoc.pixelmeet.web.client.ApiDtos.Foto;
+import com.duoc.pixelmeet.web.client.ApiDtos.ReporteResultado;
 import com.duoc.pixelmeet.web.client.ApiException;
 import com.duoc.pixelmeet.web.client.PixelMeetApiClient;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,6 +69,9 @@ class ComunidadWebTest {
                 .andExpect(content().string(containsString("Compartido 3 veces")))
                 .andExpect(content().string(containsString("&lt;img src=x onerror=alert(1)&gt;")))
                 .andExpect(content().string(not(containsString("<img src=x onerror"))))
+                // El comentario ajeno se puede reportar con un motivo de la lista.
+                .andExpect(content().string(containsString("/eventos/1/comentarios/3/reportar")))
+                .andExpect(content().string(containsString("Spam o publicidad")))
                 // Sin permiso de edicion no aparece el formulario de subida.
                 .andExpect(content().string(not(containsString("Subir foto"))));
     }
@@ -230,5 +234,65 @@ class ComunidadWebTest {
                 .isEqualTo(new Foto(new byte[]{1, 2}, "image/png"))
                 .hasSameHashCodeAs(new Foto(new byte[]{1, 2}, "image/png"))
                 .hasToString("Foto[2 bytes, image/png]");
+    }
+
+    // ---------------- Moderacion de comentarios ----------------
+
+    @Test
+    void comentarioRetenidoYReporteMuestranSusAvisos() throws Exception {
+        // Arrange
+        when(api.comentar(anyLong(), anyString(), anyString()))
+                .thenReturn(Datos.comentario(6L, "camirojas", "texto dudoso", "EN_REVISION", true, false));
+        when(api.reportarComentario(anyLong(), anyLong(), anyString(), anyString()))
+                .thenReturn(new ReporteResultado(2, true));
+
+        // Act + Assert
+        mvc.perform(post("/eventos/1/comentarios").param("texto", "texto dudoso")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(redirectedUrl("/eventos/1#comentarios"))
+                .andExpect(flash().attribute("mensaje", containsString("quedó en revisión")));
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", "ODIO_O_ACOSO")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(redirectedUrl("/eventos/1#comentarios"))
+                .andExpect(flash().attribute("mensaje", containsString("quedó oculto")));
+        verify(api).reportarComentario(1L, 3L, "ODIO_O_ACOSO", Datos.TOKEN_GAMER);
+    }
+
+    @Test
+    void reporteInvalidoOSinCsrfNoLlegaALaApi() throws Exception {
+        // Act
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", "INVENTADO")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(flash().attribute("error", "Selecciona un motivo válido para el reporte"));
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", "SPAM")
+                        .with(authentication(Datos.gamer())))
+                .andExpect(status().isForbidden());
+
+        // Assert
+        verify(api, never()).reportarComentario(anyLong(), anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    void reporteDuplicadoMuestraElMensajeDeLaApi() throws Exception {
+        // Arrange
+        when(api.reportarComentario(anyLong(), anyLong(), anyString(), anyString())).thenThrow(new ApiException(
+                ApiException.Tipo.VALIDACION, "Ya reportaste este comentario", Map.of()));
+
+        // Act + Assert
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", "SPAM")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(flash().attribute("error", "Ya reportaste este comentario"));
+    }
+
+    @Test
+    void comentarioPropioEnRevisionSeMarcaYNoSePuedeReportar() throws Exception {
+        // Arrange
+        when(api.comunidad(anyLong(), anyString())).thenReturn(Datos.comunidad(false, java.util.List.of(
+                Datos.comentario(6L, "camirojas", "texto dudoso", "EN_REVISION", true, false))));
+
+        // Act + Assert
+        mvc.perform(get("/eventos/1").with(authentication(Datos.gamer())))
+                .andExpect(content().string(containsString("En revisión")))
+                .andExpect(content().string(not(containsString("/eventos/1/comentarios/6/reportar"))));
     }
 }

@@ -1,6 +1,7 @@
 package com.duoc.pixelmeet.api.dto;
 
 import com.duoc.pixelmeet.api.model.CanalCompartir;
+import com.duoc.pixelmeet.api.model.MotivoReporte;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -37,6 +38,11 @@ public final class ComunidadDtos {
             Integer estrellas) {
     }
 
+    public record ReporteRequest(
+            @NotNull(message = "Indica el motivo del reporte")
+            MotivoReporte motivo) {
+    }
+
     public record CompartirRequest(
             @NotNull(message = "Indica dónde compartir")
             CanalCompartir canal,
@@ -51,8 +57,16 @@ public final class ComunidadDtos {
                            LocalDateTime creadoEn) {
     }
 
+    /**
+     * Comentario visto por el usuario autenticado. {@code estado} es PUBLICADO o, solo para su autor, EN_REVISION.
+     * {@code puedeReportar} es falso para los propios, los que no estan publicados y los que ya reporto.
+     */
     public record ComentarioDto(Long id, String autor, String avatar, String texto, LocalDateTime creadoEn,
-                                boolean puedeEliminar) {
+                                boolean puedeEliminar, String estado, boolean puedeReportar) {
+    }
+
+    /** Resultado de reportar un comentario: si con este reporte quedo oculto y en revision. */
+    public record ReporteResultadoDto(long reportes, boolean enRevision) {
     }
 
     public record ValoracionDto(double promedio, long total, Integer miValoracion) {

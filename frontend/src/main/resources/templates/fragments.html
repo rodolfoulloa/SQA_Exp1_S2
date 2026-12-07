@@ -33,6 +33,9 @@
                 <li class="nav-item" sec:authorize="hasRole('ADMIN')">
                     <a class="nav-link" th:href="@{/admin/usuarios}">Administración</a>
                 </li>
+                <li class="nav-item" sec:authorize="hasRole('ADMIN')">
+                    <a class="nav-link" th:href="@{/admin/comentarios}">Moderación</a>
+                </li>
             </ul>
             <div class="d-flex align-items-center gap-2" sec:authorize="isAuthenticated()">
                 <span class="navbar-text">Hola, <span sec:authentication="principal.nombre">usuario</span></span>

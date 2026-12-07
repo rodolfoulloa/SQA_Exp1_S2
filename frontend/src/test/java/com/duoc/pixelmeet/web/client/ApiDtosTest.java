@@ -138,4 +138,45 @@ class ApiDtosTest {
         assertThat(valoracion.estrellas()).isEqualTo(4);
         assertThat(compartir.canal()).isEqualTo("SITIO");
     }
+
+    @ParameterizedTest
+    @CsvSource(value = {"EN_REVISION, true", "PUBLICADO, false", "RECHAZADO, false", "en_revision, false",
+            "NULL, false"}, nullValues = "NULL")
+    void comentarioIndicaSiEstaEnRevision(String estado, boolean esperado) {
+        // Arrange
+        ApiDtos.Comentario c = new ApiDtos.Comentario(1L, "camirojas", "avatar-1", "Hola", null, true, estado, false);
+
+        // Act
+        boolean enRevision = c.enRevision();
+
+        // Assert
+        assertThat(enRevision).isEqualTo(esperado);
+        assertThat(c.estado()).isEqualTo(estado);
+        assertThat(c.puedeReportar()).isFalse();
+    }
+
+    @Test
+    void registrosDeModeracionConservanSusDatos() {
+        // Arrange
+        ApiDtos.ReporteRequest reporte = new ApiDtos.ReporteRequest("SPAM");
+        ApiDtos.ReporteResultado resultado = new ApiDtos.ReporteResultado(3, true);
+        ApiDtos.DecisionRequest decision = new ApiDtos.DecisionRequest(null);
+        ApiDtos.ComentarioModeracion cm = new ApiDtos.ComentarioModeracion(7L, 1L, "Copa", "diegomz", "gamer2",
+                "texto", null, "EN_REVISION", "Filtro automático", 2, List.of("SPAM"), null, null, null);
+        ApiDtos.PanelModeracion panel = new ApiDtos.PanelModeracion("EN_REVISION",
+                java.util.Map.of("EN_REVISION", 1L), List.of(cm));
+
+        // Act
+        String motivo = reporte.motivo();
+
+        // Assert
+        assertThat(motivo).isEqualTo("SPAM");
+        assertThat(resultado.reportes()).isEqualTo(3);
+        assertThat(resultado.enRevision()).isTrue();
+        assertThat(decision.motivo()).isNull();
+        assertThat(cm).isInstanceOf(java.io.Serializable.class);
+        assertThat(cm.motivosReporte()).containsExactly("SPAM");
+        assertThat(panel.totales()).containsEntry("EN_REVISION", 1L);
+        assertThat(panel.comentarios()).containsExactly(cm);
+    }
 }

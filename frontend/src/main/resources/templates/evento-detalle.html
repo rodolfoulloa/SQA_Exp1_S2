@@ -118,6 +118,8 @@
                 <h2 class="h4" id="titulo-comentarios">
                     Comentarios <span class="badge text-bg-secondary" th:text="${#lists.size(comunidad.comentarios)}">0</span>
                 </h2>
+                <p class="small text-body-secondary mb-2">Los comentarios con lenguaje ofensivo o contenido ilegal
+                    quedan en revisión antes de publicarse. Puedes reportar los que no respeten a la comunidad.</p>
                 <form th:action="@{/eventos/{id}/comentarios(id=${evento.id})}" method="post" class="mb-3">
                     <label for="texto" class="form-label visually-hidden">Escribe un comentario</label>
                     <textarea id="texto" name="texto" class="form-control mb-2" rows="3" maxlength="500" required
@@ -135,11 +137,31 @@
                                 <small class="text-body-secondary"
                                        th:text="${#temporals.format(c.creadoEn, 'dd/MM/yyyy HH:mm')}">fecha</small>
                             </div>
+                            <p class="mb-1" th:if="${c.enRevision()}">
+                                <span class="badge text-bg-warning">En revisión</span>
+                                <small class="text-body-secondary">Solo tú lo ves hasta que un administrador lo revise.</small>
+                            </p>
                             <p class="mb-1 comentario-texto" th:text="${c.texto}">Comentario</p>
-                            <form th:if="${c.puedeEliminar}" method="post"
-                                  th:action="@{/eventos/{id}/comentarios/{c}/eliminar(id=${evento.id}, c=${c.id})}">
-                                <button type="submit" class="btn btn-link btn-sm p-0 text-danger">Eliminar</button>
-                            </form>
+                            <div class="d-flex flex-wrap align-items-start gap-3">
+                                <form th:if="${c.puedeEliminar}" method="post"
+                                      th:action="@{/eventos/{id}/comentarios/{c}/eliminar(id=${evento.id}, c=${c.id})}">
+                                    <button type="submit" class="btn btn-link btn-sm p-0 text-danger">Eliminar</button>
+                                </form>
+                                <details th:if="${c.puedeReportar}" class="reportar">
+                                    <summary class="btn btn-link btn-sm p-0 text-body-secondary">Reportar</summary>
+                                    <form method="post" class="d-flex flex-wrap gap-2 mt-2"
+                                          th:action="@{/eventos/{id}/comentarios/{c}/reportar(id=${evento.id}, c=${c.id})}">
+                                        <label class="visually-hidden" th:for="'motivo-' + ${c.id}">Motivo del reporte</label>
+                                        <select class="form-select form-select-sm w-auto" name="motivo" required
+                                                th:id="'motivo-' + ${c.id}">
+                                            <option value="" selected disabled>Motivo…</option>
+                                            <option th:each="m : ${motivosReporte}" th:value="${m.key}"
+                                                    th:text="${m.value}">Motivo</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Enviar reporte</button>
+                                    </form>
+                                </details>
+                            </div>
                         </div>
                     </li>
                 </ul>

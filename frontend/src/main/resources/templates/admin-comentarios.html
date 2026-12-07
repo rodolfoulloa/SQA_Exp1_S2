@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(~{::title})}">
+    <title>Moderación de comentarios | PixelMeet</title>
+</head>
+<body>
+<nav th:replace="~{fragments :: navbar}"></nav>
+
+<main class="container">
+    <h1 class="mb-1">Moderación de comentarios</h1>
+    <p class="text-body-secondary">Comentarios que el filtro automático o los reportes de la comunidad dejaron en
+        revisión. Al aprobarlos se publican; al rechazarlos dejan de mostrarse. Solo para el rol ADMIN.</p>
+
+    <div class="alert alert-success" th:if="${mensaje}" th:text="${mensaje}" role="status">Listo</div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}" role="alert">Error</div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item" th:each="e : ${ {'EN_REVISION', 'PUBLICADO', 'RECHAZADO'} }">
+            <a class="nav-link" th:classappend="${e == estado} ? 'active'"
+               th:attr="aria-current=${e == estado} ? 'page'"
+               th:href="@{/admin/comentarios(estado=${e})}">
+                <span th:text="${e == 'EN_REVISION'} ? 'En revisión' : (${e == 'PUBLICADO'} ? 'Publicados' : 'Rechazados')">Estado</span>
+                <span class="badge ms-1" th:classappend="${e == 'EN_REVISION'} ? 'text-bg-warning' : 'text-bg-secondary'"
+                      th:text="${panel.totales.get(e)}">0</span>
+            </a>
+        </li>
+    </ul>
+
+    <p class="text-body-secondary" th:if="${#lists.isEmpty(panel.comentarios)}">No hay comentarios en este estado.</p>
+
+    <div class="table-responsive" th:unless="${#lists.isEmpty(panel.comentarios)}">
+        <table class="table align-middle">
+            <thead>
+            <tr><th scope="col">#</th><th scope="col">Comentario</th><th scope="col">Evento</th>
+                <th scope="col">Motivo</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${panel.comentarios}">
+                <td th:text="${c.id}">1</td>
+                <td class="text-break">
+                    <p class="mb-1 comentario-texto" th:text="${c.texto}">Texto</p>
+                    <small class="text-body-secondary">
+                        <span th:text="${c.autor}">autor</span> (<span th:text="${c.autorCuenta}">cuenta</span>) ·
+                        <span th:text="${#temporals.format(c.creadoEn, 'dd/MM/yyyy HH:mm')}">fecha</span>
+                    </small>
+                </td>
+                <td><a th:href="@{/eventos/{id}(id=${c.eventoId})}" th:text="${c.evento}">Evento</a></td>
+                <td>
+                    <div th:if="${c.motivoRevision}" th:text="${c.motivoRevision}">Filtro automático</div>
+                    <div th:if="${c.reportes > 0}" class="small">
+                        <span class="badge text-bg-danger" th:text="${c.reportes} + (${c.reportes == 1} ? ' reporte' : ' reportes')">1 reporte</span>
+                        <span th:text="${#strings.listJoin(c.motivosReporte, ', ')}">motivos</span>
+                    </div>
+                    <div th:if="${c.moderadoPor}" class="small text-body-secondary">
+                        Decidido por <span th:text="${c.moderadoPor}">admin</span> el
+                        <span th:text="${#temporals.format(c.moderadoEn, 'dd/MM/yyyy HH:mm')}">fecha</span>
+                        <span th:if="${c.motivoModeracion}" th:text="'· ' + ${c.motivoModeracion}">motivo</span>
+                    </div>
+                </td>
+                <td class="text-nowrap">
+                    <form method="post" class="d-flex gap-2 align-items-center"
+                          th:action="@{/admin/comentarios/{id}/rechazar(id=${c.id})}" th:if="${c.estado != 'RECHAZADO'}">
+                        <input type="hidden" name="volver" th:value="${estado}">
+                        <label class="visually-hidden" th:for="'motivo-' + ${c.id}">Motivo del rechazo</label>
+                        <input type="text" class="form-control form-control-sm" name="motivo" maxlength="200"
+                               placeholder="Motivo (opcional)" th:id="'motivo-' + ${c.id}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Rechazar</button>
+                    </form>
+                    <form method="post" class="mt-2" th:action="@{/admin/comentarios/{id}/aprobar(id=${c.id})}"
+                          th:if="${c.estado != 'PUBLICADO'}">
+                        <input type="hidden" name="volver" th:value="${estado}">
+                        <button type="submit" class="btn btn-sm btn-success"
+                                th:text="${c.estado == 'RECHAZADO'} ? 'Volver a publicar' : 'Aprobar y publicar'">Aprobar</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments :: footer}"></th:block>
+</body>
+</html>

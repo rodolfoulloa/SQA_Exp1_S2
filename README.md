@@ -1,7 +1,7 @@
 # PixelMeet · SQA_Exp1_S2
 
-Actividad formativa **"Desarrollando pruebas unitarias para asegurar la calidad de la aplicación web"**
-(ISY2202 · Seguridad y Calidad en el Desarrollo de Software · Duoc UC · Experiencia 3, Semana 6).
+Actividad formativa **"Verificando la cobertura de pruebas unitarias"**
+(ISY2202 · Seguridad y Calidad en el Desarrollo de Software · Duoc UC · Experiencia 3, Semana 7).
 
 PixelMeet reúne los eventos de la comunidad gamer. En la semana 1 era una sola aplicación Thymeleaf
 con datos en memoria; en las semanas 2 y 3 se separó en frontend y API con JWT, roles, MySQL, HTTPS
@@ -16,6 +16,10 @@ En la **semana 6** se agrega la **gestión de usuarios y administradores** (priv
 del frontend y del backend tiene su clase de prueba JUnit, con **cobertura sobre 90 %** verificada por
 JaCoCo (ver [Pruebas](#pruebas)). Evidencias:
 [`docs/Exp3_S6_Grupo20_evidencias.pdf`](docs/Exp3_S6_Grupo20_evidencias.pdf).
+En la **semana 7** se agrega la **moderación de comentarios** (privada): un filtro automático deja en revisión los
+comentarios ofensivos o ilegales, los usuarios pueden reportarlos y un ADMIN los aprueba o rechaza. Se investigaron
+herramientas de cobertura y se midió con **JaCoCo** (mínimo exigido: 60 %). Informe:
+[`docs/Exp3_S7_Grupo20_informe.pdf`](docs/Exp3_S7_Grupo20_informe.pdf).
 
 ## Arquitectura
 
@@ -61,6 +65,7 @@ directas. MySQL no publica puertos y su red está marcada como `internal`, sin s
 | Registro de cuenta (rol USER) | `/registro` | `POST /api/auth/registro` | Pública |
 | Perfil del usuario | `/perfil` | `GET/PUT /api/perfil` | Privada (JWT) |
 | Datos del usuario del token | — | `GET /api/auth/me` | Privada (JWT) |
+| **Moderar comentarios**: el filtro automático deja en revisión los comentarios con lenguaje ofensivo, amenazas o contenido ilegal (solo su autor los ve); cualquier usuario puede reportar un comentario ajeno una vez y con 3 reportes se oculta; el ADMIN revisa, aprueba o rechaza con motivo | `POST /eventos/{id}/comentarios/{c}/reportar`; panel `/admin/comentarios` (`…/{c}/aprobar`, `…/{c}/rechazar`) | `POST /api/eventos/{id}/comentarios/{c}/reportes`; `GET /api/admin/comentarios`, `POST /api/admin/comentarios/{c}/aprobar`, `…/rechazar` | Reportar: **Privada**; panel: solo **ADMIN** |
 | **Gestionar usuarios y administradores**: listar, crear, editar (nombre, correo, rol, estado y contraseña), activar o desactivar y eliminar. Un ADMIN no puede quitarse su rol, desactivarse ni eliminarse; siempre queda un ADMIN activo; las cuentas con actividad se desactivan en vez de eliminarse | `/admin/usuarios`, `…/nuevo`, `…/{id}/editar`, `…/{id}/eliminar` | `GET/POST /api/admin/usuarios`, `GET/PUT/DELETE /api/admin/usuarios/{id}` | Solo **ADMIN** |
 
 Cualquier otra ruta de la API responde 401 sin token o 403 con token (`denyAll`).
@@ -185,8 +190,8 @@ En Windows se usa `.\mvnw.cmd` y las variables se definen con `$env:VARIABLE="va
 ## Pruebas
 
 ```bash
-cd backend  && ./mvnw clean verify    # 310 pruebas (H2 en memoria, no requiere MySQL)
-cd frontend && ./mvnw clean verify    # 249 pruebas (API simulada)
+cd backend  && ./mvnw clean verify    # 405 pruebas (H2 en memoria, no requiere MySQL)
+cd frontend && ./mvnw clean verify    # 302 pruebas (API simulada)
 ```
 
 `verify` ejecuta las pruebas (JUnit 5, Mockito, AssertJ y Spring Test, incluidos en
@@ -195,8 +200,8 @@ y **falla si la cobertura de líneas o de instrucciones baja del 90 %** (propied
 
 | Capa | Clases | Clases de prueba | Pruebas | Líneas | Instrucciones | Ramas |
 |---|---|---|---|---|---|---|
-| Backend | 66 | 73 | 310 | 99,3 % | 99,5 % | 97,4 % |
-| Frontend | 25 | 28 | 249 | 99,6 % | 99,8 % | 98,6 % |
+| Backend | 74 | 81 | 405 | 99,4 % | 99,6 % | 97,7 % |
+| Frontend | 26 | 29 | 302 | 99,6 % | 99,8 % | 98,7 % |
 
 - **Una clase de prueba por clase** (`<Clase>Test`, mismo paquete). La prueba global de cada aplicación es
   `PixelMeetApiApplicationTests` / `PixelMeetWebApplicationTests` (`contextLoads()`).
@@ -211,6 +216,9 @@ Qué cubren, entre otros:
   y claves débiles; intento de escalar a rol ADMIN desde el registro.
 - **JWT:** rechazo de tokens sin firma, alterados, firmados con otra clave, vencidos o de otro emisor.
 - **Autorización:** rutas públicas sin token; rutas privadas con 401; `/api/admin/**` con 403 para USER.
+- **Moderación de comentarios:** el filtro detecta términos aunque se disfracen (mayúsculas, tildes, números,
+  puntos, guiones o letras separadas) sin marcar palabras inocentes; reportar el propio comentario (400) o dos veces
+  (409); con 3 reportes se oculta; aprobar y rechazar solo con rol ADMIN y token CSRF.
 - **Gestión de usuarios:** alta, edición, desactivación y eliminación; correo duplicado (409); contraseña
   débil u omitida; un ADMIN no puede quitarse su rol, desactivarse ni eliminarse; siempre queda un ADMIN
   activo; cuentas con actividad no se eliminan; sin CSRF o con rol USER se rechaza.

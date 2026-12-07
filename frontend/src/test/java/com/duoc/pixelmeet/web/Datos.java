@@ -2,6 +2,7 @@ package com.duoc.pixelmeet.web;
 
 import com.duoc.pixelmeet.web.client.ApiDtos.Banner;
 import com.duoc.pixelmeet.web.client.ApiDtos.Comentario;
+import com.duoc.pixelmeet.web.client.ApiDtos.ComentarioModeracion;
 import com.duoc.pixelmeet.web.client.ApiDtos.Compartido;
 import com.duoc.pixelmeet.web.client.ApiDtos.Comunidad;
 import com.duoc.pixelmeet.web.client.ApiDtos.Media;
@@ -10,6 +11,7 @@ import com.duoc.pixelmeet.web.client.ApiDtos.EventoDetalle;
 import com.duoc.pixelmeet.web.client.ApiDtos.EventoResumen;
 import com.duoc.pixelmeet.web.client.ApiDtos.Filtros;
 import com.duoc.pixelmeet.web.client.ApiDtos.Home;
+import com.duoc.pixelmeet.web.client.ApiDtos.PanelModeracion;
 import com.duoc.pixelmeet.web.client.ApiDtos.Perfil;
 import com.duoc.pixelmeet.web.security.ApiUser;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -19,6 +21,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /** Datos de prueba que simulan las respuestas de la API. */
 public final class Datos {
@@ -51,13 +54,34 @@ public final class Datos {
     }
 
     public static Comunidad comunidad(boolean puedeEditar) {
+        return comunidad(puedeEditar, List.of(comentario(3L, "diegomz",
+                "<img src=x onerror=alert(1)> ¡Buenísimo!", "PUBLICADO", false, true)));
+    }
+
+    public static Comunidad comunidad(boolean puedeEditar, List<Comentario> comentarios) {
         return new Comunidad(1L, puedeEditar,
                 List.of(new Media(7L, "FOTO", null, null, "camirojas", LocalDateTime.of(2026, 11, 20, 10, 0))),
                 List.of(new Media(8L, "VIDEO", "YOUTUBE", "dQw4w9WgXcQ", "camirojas",
                         LocalDateTime.of(2026, 11, 20, 10, 5))),
-                List.of(new Comentario(3L, "diegomz", "avatar-3", "<img src=x onerror=alert(1)> ¡Buenísimo!",
-                        LocalDateTime.of(2026, 11, 20, 11, 0), false)),
-                new Valoracion(4.5, 2, 4), 3);
+                comentarios, new Valoracion(4.5, 2, 4), 3);
+    }
+
+    public static Comentario comentario(long id, String autor, String texto, String estado, boolean puedeEliminar,
+                                        boolean puedeReportar) {
+        return new Comentario(id, autor, "avatar-3", texto, LocalDateTime.of(2026, 11, 20, 11, 0), puedeEliminar,
+                estado, puedeReportar);
+    }
+
+    /** Comentario tal como lo ve un ADMIN en el panel de moderacion. */
+    public static ComentarioModeracion moderacion(long id, String texto, String estado) {
+        return new ComentarioModeracion(id, 1L, "Copa Andina de Valorant", "diegomz", "gamer2", texto,
+                LocalDateTime.of(2026, 11, 20, 11, 0), estado, "Posible lenguaje ofensivo", 2,
+                List.of("OFENSIVO", "SPAM"), null, null, null);
+    }
+
+    public static PanelModeracion panel(String estado, List<ComentarioModeracion> comentarios) {
+        return new PanelModeracion(estado, Map.of("EN_REVISION", 3L, "PUBLICADO", 17L, "RECHAZADO", 5L),
+                comentarios);
     }
 
     public static Filtros filtros() {

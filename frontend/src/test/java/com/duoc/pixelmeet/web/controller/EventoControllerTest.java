@@ -3,6 +3,7 @@ package com.duoc.pixelmeet.web.controller;
 import com.duoc.pixelmeet.web.Datos;
 import com.duoc.pixelmeet.web.client.ApiException;
 import com.duoc.pixelmeet.web.client.PixelMeetApiClient;
+import com.duoc.pixelmeet.web.form.Catalogos;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +16,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.List;
 import java.util.Map;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -26,6 +30,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -147,10 +152,48 @@ class EventoControllerTest {
         mvc.perform(get("/eventos/1").with(authentication(Datos.gamer())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("evento-detalle"))
-                .andExpect(model().attributeExists("evento", "comunidad", "redes"));
+                .andExpect(model().attributeExists("evento", "comunidad", "redes", "motivosReporte"));
 
         // Assert
         verify(api).detalle(1L, Datos.TOKEN_GAMER);
         verify(api).comunidad(1L, Datos.TOKEN_GAMER);
+    }
+
+    @Test
+    void detalleOfreceLosMotivosDeReporteSoloEnComentariosReportables() throws Exception {
+        // Arrange
+        when(api.detalle(anyLong(), anyString())).thenReturn(Datos.detalle(1, "Copa Andina de Valorant"));
+        when(api.comunidad(anyLong(), anyString())).thenReturn(Datos.comunidad(false, List.of(
+                Datos.comentario(3L, "diegomz", "Comentario ajeno", "PUBLICADO", false, true),
+                Datos.comentario(4L, "camirojas", "Comentario propio", "PUBLICADO", true, false))));
+
+        // Act + Assert
+        mvc.perform(get("/eventos/1").with(authentication(Datos.gamer())))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("motivosReporte", Catalogos.MOTIVOS_REPORTE))
+                .andExpect(content().string(allOf(containsString("/eventos/1/comentarios/3/reportar"),
+                        containsString("Enviar reporte"), containsString("value=\"OFENSIVO\""),
+                        containsString("Lenguaje ofensivo o insultos"), containsString("value=\"SPAM\""),
+                        containsString("/eventos/1/comentarios/4/eliminar"))))
+                .andExpect(content().string(not(containsString("/eventos/1/comentarios/4/reportar"))))
+                .andExpect(content().string(not(containsString("/eventos/1/comentarios/3/eliminar"))))
+                .andExpect(content().string(not(containsString("badge text-bg-warning\">En revisión"))));
+    }
+
+    @Test
+    void comentarioPropioEnRevisionMuestraLaInsigniaYSeEscapa() throws Exception {
+        // Arrange
+        when(api.detalle(anyLong(), anyString())).thenReturn(Datos.detalle(1, "Copa Andina de Valorant"));
+        when(api.comunidad(anyLong(), anyString())).thenReturn(Datos.comunidad(false, List.of(
+                Datos.comentario(5L, "camirojas", "<script>alert(1)</script> idiota", "EN_REVISION", true, false))));
+
+        // Act + Assert
+        mvc.perform(get("/eventos/1").with(authentication(Datos.gamer())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(containsString("badge text-bg-warning\">En revisión"),
+                        containsString("Solo tú lo ves hasta que un administrador lo revise."),
+                        containsString("&lt;script&gt;alert(1)&lt;/script&gt; idiota"))))
+                .andExpect(content().string(not(containsString("<script>alert(1)</script>"))))
+                .andExpect(content().string(not(containsString("/eventos/1/comentarios/5/reportar"))));
     }
 }

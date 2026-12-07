@@ -6,15 +6,20 @@ import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirRequest;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirResultadoDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.EventoComunidadDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.MediaDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ReporteResultadoDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.ValoracionDto;
+import com.duoc.pixelmeet.api.exception.ConflictoException;
 import com.duoc.pixelmeet.api.exception.RecursoNoEncontradoException;
 import com.duoc.pixelmeet.api.exception.ValidacionException;
 import com.duoc.pixelmeet.api.model.CanalCompartir;
 import com.duoc.pixelmeet.api.model.Comentario;
 import com.duoc.pixelmeet.api.model.Compartido;
+import com.duoc.pixelmeet.api.model.EstadoComentario;
 import com.duoc.pixelmeet.api.model.Evento;
 import com.duoc.pixelmeet.api.model.MediaEvento;
 import com.duoc.pixelmeet.api.model.Modalidad;
+import com.duoc.pixelmeet.api.model.MotivoReporte;
+import com.duoc.pixelmeet.api.model.ReporteComentario;
 import com.duoc.pixelmeet.api.model.Rol;
 import com.duoc.pixelmeet.api.model.TipoMedia;
 import com.duoc.pixelmeet.api.model.Usuario;
@@ -23,6 +28,7 @@ import com.duoc.pixelmeet.api.repository.ComentarioRepository;
 import com.duoc.pixelmeet.api.repository.CompartidoRepository;
 import com.duoc.pixelmeet.api.repository.EventoRepository;
 import com.duoc.pixelmeet.api.repository.MediaEventoRepository;
+import com.duoc.pixelmeet.api.repository.ReporteComentarioRepository;
 import com.duoc.pixelmeet.api.repository.UsuarioRepository;
 import com.duoc.pixelmeet.api.repository.ValoracionRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -31,7 +37,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.InOrder;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -48,13 +56,18 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** Valida comentarios, valoraciones, fotos, videos y compartir, incluidos los permisos por recurso (IDOR). */
+/**
+ * Valida comentarios (con filtro automatico y reportes), valoraciones, fotos, videos y compartir,
+ * incluidos los permisos por recurso (IDOR).
+ */
 @ExtendWith(MockitoExtension.class)
 class ComunidadServiceTest {
 
@@ -72,6 +85,10 @@ class ComunidadServiceTest {
     private CompartidoRepository compartidos;
     @Mock
     private AlmacenFotos almacen;
+    @Mock
+    private ReporteComentarioRepository reportes;
+    @Mock
+    private FiltroContenido filtro;
 
     private ComunidadService servicio;
 
@@ -86,7 +103,7 @@ class ComunidadServiceTest {
     @BeforeEach
     void preparar() {
         servicio = new ComunidadService(eventos, usuarios, media, comentarios, valoraciones, compartidos, almacen,
-                clock);
+                clock, reportes, filtro);
         admin = usuario(1L, "admin", true);
         gamer1 = usuario(2L, "gamer1", false);
         gamer2 = usuario(3L, "gamer2", false);
@@ -145,7 +162,7 @@ class ComunidadServiceTest {
     void comunidadSeparaFotosYVideosYMarcaLosComentariosPropios() {
         // Arrange
         when(media.findByEventoIdOrderByCreadoEnAsc(10L)).thenReturn(List.of(foto(1L), video(2L)));
-        when(comentarios.findTop50ByEventoIdOrderByCreadoEnDesc(10L))
+        when(comentarios.visiblesPara(10L, 2L, PageRequest.of(0, 50)))
                 .thenReturn(List.of(comentario(5L, gamer1), comentario(6L, gamer2)));
         when(valoraciones.countByEventoId(10L)).thenReturn(3L);
         when(valoraciones.promedio(10L)).thenReturn(4.3333);
@@ -162,6 +179,8 @@ class ComunidadServiceTest {
         assertThat(dto.fotos()).extracting(MediaDto::tipo).containsExactly("FOTO");
         assertThat(dto.videos()).extracting(MediaDto::videoId).containsExactly("dQw4w9WgXcQ");
         assertThat(dto.comentarios()).extracting(ComentarioDto::puedeEliminar).containsExactly(true, false);
+        assertThat(dto.comentarios()).extracting(ComentarioDto::puedeReportar).containsExactly(false, true);
+        assertThat(dto.comentarios()).extracting(ComentarioDto::estado).containsOnly("PUBLICADO");
         assertThat(dto.valoracion()).isEqualTo(new ValoracionDto(4.3, 3, 5));
         assertThat(dto.vecesCompartido()).isEqualTo(4);
     }
@@ -170,7 +189,7 @@ class ComunidadServiceTest {
     void comunidadSinValoracionesDevuelvePromedioCeroYUnAdminPuedeEliminarTodo() {
         // Arrange
         when(media.findByEventoIdOrderByCreadoEnAsc(10L)).thenReturn(List.of());
-        when(comentarios.findTop50ByEventoIdOrderByCreadoEnDesc(10L)).thenReturn(List.of(comentario(5L, gamer1)));
+        when(comentarios.visiblesPara(10L, 1L, PageRequest.of(0, 50))).thenReturn(List.of(comentario(5L, gamer1)));
         when(valoraciones.countByEventoId(10L)).thenReturn(0L);
         when(valoraciones.findByEventoIdAndUsuarioId(10L, 1L)).thenReturn(Optional.empty());
 
@@ -428,6 +447,9 @@ class ComunidadServiceTest {
         assertThat(dto.autor()).isEqualTo("alias_gamer2");
         assertThat(dto.puedeEliminar()).isTrue();
         assertThat(dto.creadoEn()).isEqualTo(AHORA);
+        assertThat(dto.estado()).isEqualTo("PUBLICADO");
+        assertThat(dto.puedeReportar()).isFalse();
+        verify(filtro).revisar("Nos vemos ahí");
     }
 
     @Test
@@ -454,6 +476,195 @@ class ComunidadServiceTest {
 
         // Assert
         verify(comentarios, org.mockito.Mockito.times(2)).delete(deGamer1);
+    }
+
+    @Test
+    void eliminarUnComentarioBorraAntesSusReportes() {
+        // Arrange
+        Comentario deGamer1 = comentario(5L, gamer1);
+        when(comentarios.findByIdAndEventoId(5L, 10L)).thenReturn(Optional.of(deGamer1));
+
+        // Act
+        servicio.eliminarComentario(10L, 5L, "gamer1");
+
+        // Assert
+        InOrder orden = inOrder(reportes, comentarios);
+        orden.verify(reportes).eliminarDelComentario(5L);
+        orden.verify(comentarios).delete(deGamer1);
+    }
+
+    @Test
+    void quienNoPuedeEliminarElComentarioNoBorraSusReportes() {
+        // Arrange
+        when(comentarios.findByIdAndEventoId(5L, 10L)).thenReturn(Optional.of(comentario(5L, gamer1)));
+
+        // Act / Assert
+        assertThatThrownBy(() -> servicio.eliminarComentario(10L, 5L, "gamer2"))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(reportes, never()).eliminarDelComentario(any());
+    }
+
+    // ---------------- Moderacion: filtro automatico ----------------
+
+    @Test
+    void comentarioConLenguajeOfensivoQuedaEnRevision() {
+        // Arrange
+        when(filtro.revisar("Eres un idiota")).thenReturn(Optional.of("lenguaje ofensivo"));
+        when(comentarios.save(any(Comentario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // Act
+        ComentarioDto dto = servicio.comentar(10L, "gamer2", "  Eres un idiota ");
+
+        // Assert
+        ArgumentCaptor<Comentario> guardado = ArgumentCaptor.forClass(Comentario.class);
+        verify(comentarios).save(guardado.capture());
+        assertThat(guardado.getValue().getEstado()).isEqualTo(EstadoComentario.EN_REVISION);
+        assertThat(guardado.getValue().getMotivoRevision()).isEqualTo("Filtro automático: lenguaje ofensivo");
+        assertThat(dto.estado()).isEqualTo("EN_REVISION");
+        assertThat(dto.puedeEliminar()).isTrue();
+        assertThat(dto.puedeReportar()).isFalse();
+    }
+
+    @Test
+    void comentarioAdecuadoQuedaPublicado() {
+        // Arrange
+        when(filtro.revisar("Buen torneo")).thenReturn(Optional.empty());
+        when(comentarios.save(any(Comentario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // Act
+        ComentarioDto dto = servicio.comentar(10L, "gamer2", "Buen torneo");
+
+        // Assert
+        assertThat(dto.estado()).isEqualTo("PUBLICADO");
+        assertThat(dto.texto()).isEqualTo("Buen torneo");
+    }
+
+    // ---------------- Moderacion: visibilidad ----------------
+
+    @Test
+    void comunidadMuestraLosComentariosVisiblesYQuienPuedeReportarlos() {
+        // Arrange
+        Comentario propioEnRevision = comentario(5L, gamer2);
+        propioEnRevision.enviarARevision("Filtro automático: lenguaje ofensivo");
+        Comentario ajenoYaReportado = comentario(6L, gamer1);
+        Comentario ajenoSinReportar = comentario(7L, admin);
+        Comentario ajenoNoPublicado = comentario(8L, gamer1);
+        ajenoNoPublicado.enviarARevision("Reportado por 3 usuarios");
+        when(media.findByEventoIdOrderByCreadoEnAsc(10L)).thenReturn(List.of());
+        when(comentarios.visiblesPara(10L, 3L, PageRequest.of(0, 50)))
+                .thenReturn(List.of(propioEnRevision, ajenoYaReportado, ajenoSinReportar, ajenoNoPublicado));
+        when(reportes.existsByComentarioIdAndUsuarioId(6L, 3L)).thenReturn(true);
+        when(reportes.existsByComentarioIdAndUsuarioId(7L, 3L)).thenReturn(false);
+        when(valoraciones.findByEventoIdAndUsuarioId(10L, 3L)).thenReturn(Optional.empty());
+
+        // Act
+        EventoComunidadDto dto = servicio.comunidad(10L, "gamer2");
+
+        // Assert
+        assertThat(dto.comentarios()).extracting(ComentarioDto::estado)
+                .containsExactly("EN_REVISION", "PUBLICADO", "PUBLICADO", "EN_REVISION");
+        assertThat(dto.comentarios()).extracting(ComentarioDto::puedeReportar)
+                .containsExactly(false, false, true, false);
+        assertThat(dto.comentarios()).extracting(ComentarioDto::puedeEliminar)
+                .containsExactly(true, false, false, false);
+        verify(comentarios, never()).findTop50ByEventoIdOrderByCreadoEnDesc(any());
+    }
+
+    // ---------------- Moderacion: reportes ----------------
+
+    @Test
+    void reportarUnComentarioAjenoGuardaElReporteSinOcultarlo() {
+        // Arrange
+        Comentario c = comentario(5L, gamer1);
+        when(comentarios.findByIdAndEventoId(5L, 10L)).thenReturn(Optional.of(c));
+        when(reportes.existsByComentarioIdAndUsuarioId(5L, 3L)).thenReturn(false);
+        when(reportes.countByComentarioId(5L)).thenReturn(1L);
+
+        // Act
+        ReporteResultadoDto res = servicio.reportarComentario(10L, 5L, "gamer2", MotivoReporte.OFENSIVO);
+
+        // Assert
+        ArgumentCaptor<ReporteComentario> guardado = ArgumentCaptor.forClass(ReporteComentario.class);
+        verify(reportes).save(guardado.capture());
+        assertThat(guardado.getValue().getComentario()).isSameAs(c);
+        assertThat(guardado.getValue().getUsuario()).isSameAs(gamer2);
+        assertThat(guardado.getValue().getMotivo()).isEqualTo(MotivoReporte.OFENSIVO);
+        assertThat(guardado.getValue().getCreadoEn()).isEqualTo(AHORA);
+        assertThat(res).isEqualTo(new ReporteResultadoDto(1, false));
+        assertThat(c.estaPublicado()).isTrue();
+    }
+
+    @Test
+    void conDosReportesElComentarioSigueVisible() {
+        // Arrange
+        Comentario c = comentario(5L, gamer1);
+        when(comentarios.findByIdAndEventoId(5L, 10L)).thenReturn(Optional.of(c));
+        when(reportes.countByComentarioId(5L)).thenReturn(2L);
+
+        // Act
+        ReporteResultadoDto res = servicio.reportarComentario(10L, 5L, "gamer2", MotivoReporte.SPAM);
+
+        // Assert
+        assertThat(res.enRevision()).isFalse();
+        assertThat(c.getEstado()).isEqualTo(EstadoComentario.PUBLICADO);
+    }
+
+    @Test
+    void alTercerReporteElComentarioSeOcultaYPasaARevision() {
+        // Arrange
+        Comentario c = comentario(5L, gamer1);
+        when(comentarios.findByIdAndEventoId(5L, 10L)).thenReturn(Optional.of(c));
+        when(reportes.countByComentarioId(5L)).thenReturn((long) ComunidadService.REPORTES_PARA_REVISION);
+
+        // Act
+        ReporteResultadoDto res = servicio.reportarComentario(10L, 5L, "admin", MotivoReporte.ODIO_O_ACOSO);
+
+        // Assert
+        assertThat(res).isEqualTo(new ReporteResultadoDto(3, true));
+        assertThat(c.getEstado()).isEqualTo(EstadoComentario.EN_REVISION);
+        assertThat(c.getMotivoRevision()).isEqualTo("Reportado por 3 usuarios");
+    }
+
+    @Test
+    void noSePuedeReportarElComentarioPropio() {
+        // Arrange
+        when(comentarios.findByIdAndEventoId(5L, 10L)).thenReturn(Optional.of(comentario(5L, gamer1)));
+
+        // Act / Assert
+        assertThatThrownBy(() -> servicio.reportarComentario(10L, 5L, "gamer1", MotivoReporte.OFENSIVO))
+                .isInstanceOfSatisfying(ValidacionException.class,
+                        ex -> assertThat(ex.getCampo()).isEqualTo("comentario"))
+                .hasMessage("No puedes reportar tu propio comentario");
+        verify(reportes, never()).save(any());
+    }
+
+    @Test
+    void reportarDosVecesElMismoComentarioLanzaConflicto() {
+        // Arrange
+        when(comentarios.findByIdAndEventoId(5L, 10L)).thenReturn(Optional.of(comentario(5L, gamer1)));
+        when(reportes.existsByComentarioIdAndUsuarioId(5L, 3L)).thenReturn(true);
+
+        // Act / Assert
+        assertThatThrownBy(() -> servicio.reportarComentario(10L, 5L, "gamer2", MotivoReporte.OFENSIVO))
+                .isInstanceOfSatisfying(ConflictoException.class,
+                        ex -> assertThat(ex.getCampo()).isEqualTo("comentario"));
+        verify(reportes, never()).save(any());
+    }
+
+    @Test
+    void soloSeReportanComentariosPublicadosDelEvento() {
+        // Arrange
+        Comentario enRevision = comentario(6L, gamer1);
+        enRevision.enviarARevision("Filtro automático: lenguaje ofensivo");
+        when(comentarios.findByIdAndEventoId(5L, 10L)).thenReturn(Optional.empty());
+        when(comentarios.findByIdAndEventoId(6L, 10L)).thenReturn(Optional.of(enRevision));
+
+        // Act / Assert
+        assertThatThrownBy(() -> servicio.reportarComentario(10L, 5L, "gamer2", MotivoReporte.SPAM))
+                .isInstanceOf(RecursoNoEncontradoException.class).hasMessage("Comentario no encontrado");
+        assertThatThrownBy(() -> servicio.reportarComentario(10L, 6L, "gamer2", MotivoReporte.SPAM))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        verify(reportes, never()).countByComentarioId(anyLong());
     }
 
     @Test

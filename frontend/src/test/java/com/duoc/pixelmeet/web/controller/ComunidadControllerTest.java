@@ -3,10 +3,13 @@ package com.duoc.pixelmeet.web.controller;
 import com.duoc.pixelmeet.web.Datos;
 import com.duoc.pixelmeet.web.client.ApiDtos.CompartirResultado;
 import com.duoc.pixelmeet.web.client.ApiDtos.Foto;
+import com.duoc.pixelmeet.web.client.ApiDtos.ReporteResultado;
 import com.duoc.pixelmeet.web.client.ApiException;
 import com.duoc.pixelmeet.web.client.PixelMeetApiClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -24,6 +27,8 @@ import java.io.IOException;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -215,5 +220,128 @@ class ComunidadControllerTest {
         // Assert
         assertThat(vista).isEqualTo("redirect:https://www.facebook.com/sharer/sharer.php"
                 + "?u=http://pixelmeet.local/eventos/eventos/1");
+    }
+
+    // ---------------- Moderacion de comentarios ----------------
+
+    @Test
+    void comentarioRetenidoPorElFiltroAvisaQueQuedoEnRevision() throws Exception {
+        // Arrange
+        when(api.comentar(1L, "eres un idiota", Datos.TOKEN_GAMER))
+                .thenReturn(Datos.comentario(5L, "camirojas", "eres un idiota", "EN_REVISION", true, false));
+
+        // Act + Assert
+        mvc.perform(post("/eventos/1/comentarios").param("texto", "eres un idiota")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(redirectedUrl("/eventos/1#comentarios"))
+                .andExpect(flash().attribute("mensaje", startsWith("Tu comentario quedó en revisión")))
+                .andExpect(flash().attribute("mensaje", containsString("Un administrador lo revisará")));
+    }
+
+    @Test
+    void comentarioPublicadoMuestraElMensajeHabitual() throws Exception {
+        // Arrange
+        when(api.comentar(1L, "¡Nos vemos!", Datos.TOKEN_GAMER))
+                .thenReturn(Datos.comentario(5L, "camirojas", "¡Nos vemos!", "PUBLICADO", true, false));
+
+        // Act + Assert
+        mvc.perform(post("/eventos/1/comentarios").param("texto", "¡Nos vemos!")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(flash().attribute("mensaje", "Comentario publicado"));
+    }
+
+    @Test
+    void reportarConMotivoValidoAgradeceYEnviaElMotivoALaApi() throws Exception {
+        // Arrange
+        when(api.reportarComentario(1L, 3L, "OFENSIVO", Datos.TOKEN_GAMER)).thenReturn(new ReporteResultado(1, false));
+
+        // Act
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", "OFENSIVO")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(redirectedUrl("/eventos/1#comentarios"))
+                .andExpect(flash().attribute("mensaje",
+                        "Gracias por tu reporte. Un administrador lo revisará si recibe más reportes."));
+
+        // Assert
+        verify(api).reportarComentario(1L, 3L, "OFENSIVO", Datos.TOKEN_GAMER);
+    }
+
+    @Test
+    void reporteQueOcultaElComentarioLoInforma() throws Exception {
+        // Arrange
+        when(api.reportarComentario(1L, 3L, "ILEGAL", Datos.TOKEN_GAMER)).thenReturn(new ReporteResultado(3, true));
+
+        // Act + Assert
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", "ILEGAL")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(redirectedUrl("/eventos/1#comentarios"))
+                .andExpect(flash().attribute("mensaje", containsString("quedó oculto")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "OTRO", "ofensivo", "<script>"})
+    void motivoDeReporteInvalidoNoLlamaALaApi(String motivo) throws Exception {
+        // Act
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", motivo)
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(redirectedUrl("/eventos/1#comentarios"))
+                .andExpect(flash().attribute("error", "Selecciona un motivo válido para el reporte"));
+
+        // Assert
+        verify(api, never()).reportarComentario(anyLong(), anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    void reporteSinMotivoNoLlamaALaApi() throws Exception {
+        // Act
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(flash().attribute("error", "Selecciona un motivo válido para el reporte"));
+
+        // Assert
+        verify(api, never()).reportarComentario(anyLong(), anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    void reporteRechazadoPorLaApiMuestraSuMensaje() throws Exception {
+        // Arrange: 409 (ya reportado) y 400 (propio comentario) llegan como VALIDACION.
+        when(api.reportarComentario(1L, 3L, "SPAM", Datos.TOKEN_GAMER))
+                .thenThrow(new ApiException(ApiException.Tipo.VALIDACION, "Ya reportaste este comentario", Map.of()));
+        when(api.reportarComentario(1L, 4L, "SPAM", Datos.TOKEN_GAMER)).thenThrow(validacion(
+                Map.of("comentario", "No puedes reportar tu propio comentario")));
+
+        // Act + Assert
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", "SPAM")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(redirectedUrl("/eventos/1#comentarios"))
+                .andExpect(flash().attribute("error", "Ya reportaste este comentario"));
+        mvc.perform(post("/eventos/1/comentarios/4/reportar").param("motivo", "SPAM")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(flash().attribute("error", "No puedes reportar tu propio comentario"));
+    }
+
+    @Test
+    void reporteConApiCaidaMuestraLaPaginaDeError() throws Exception {
+        // Arrange
+        when(api.reportarComentario(anyLong(), anyLong(), anyString(), anyString()))
+                .thenThrow(new ApiException(ApiException.Tipo.NO_ENCONTRADO, "Comentario no encontrado", Map.of()));
+
+        // Act + Assert
+        mvc.perform(post("/eventos/1/comentarios/99/reportar").param("motivo", "SPAM")
+                        .with(authentication(Datos.gamer())).with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error"));
+    }
+
+    @Test
+    void reportarExigeSesionYTokenCsrf() throws Exception {
+        // Act
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", "SPAM")
+                        .with(authentication(Datos.gamer())))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/eventos/1/comentarios/3/reportar").param("motivo", "SPAM").with(csrf()))
+                .andExpect(redirectedUrl("/login"));
+
+        // Assert
+        verify(api, never()).reportarComentario(anyLong(), anyLong(), anyString(), anyString());
     }
 }

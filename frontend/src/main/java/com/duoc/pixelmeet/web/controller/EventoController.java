@@ -5,6 +5,7 @@ import com.duoc.pixelmeet.web.client.ApiDtos.Filtros;
 import com.duoc.pixelmeet.web.client.ApiException;
 import com.duoc.pixelmeet.web.client.BusquedaForm;
 import com.duoc.pixelmeet.web.client.PixelMeetApiClient;
+import com.duoc.pixelmeet.web.form.Catalogos;
 import com.duoc.pixelmeet.web.form.EventoForm;
 import com.duoc.pixelmeet.web.security.SesionUsuario;
 import jakarta.validation.Valid;
@@ -98,6 +99,7 @@ public class EventoController {
         model.addAttribute("evento", api.detalle(id, token));
         model.addAttribute("comunidad", api.comunidad(id, token));
         model.addAttribute("redes", RedesSociales.CANALES);
+        model.addAttribute("motivosReporte", Catalogos.MOTIVOS_REPORTE);
         return "evento-detalle";
     }
 }

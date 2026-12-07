@@ -7,10 +7,13 @@ import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirRequest;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirResultadoDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.EventoComunidadDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.MediaDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ReporteRequest;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ReporteResultadoDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.ValoracionDto;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.ValoracionRequest;
 import com.duoc.pixelmeet.api.dto.ComunidadDtos.VideoRequest;
 import com.duoc.pixelmeet.api.model.CanalCompartir;
+import com.duoc.pixelmeet.api.model.MotivoReporte;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -107,7 +110,8 @@ class ComunidadDtosTest {
         // Arrange
         LocalDateTime ahora = LocalDateTime.of(2026, 11, 1, 12, 0);
         MediaDto video = new MediaDto(1L, "VIDEO", "YOUTUBE", "dQw4w9WgXcQ", "camirojas", ahora);
-        ComentarioDto comentario = new ComentarioDto(2L, "camirojas", "avatar-2", "Hola", ahora, true);
+        ComentarioDto comentario = new ComentarioDto(2L, "camirojas", "avatar-2", "Hola", ahora, true,
+                "EN_REVISION", false);
         ValoracionDto valoracion = new ValoracionDto(4.5, 2, 5);
         CompartidoDto compartido = new CompartidoDto(3L, "Copa", "diegomz", "avatar-3", "Vamos", ahora);
         CompartirResultadoDto resultado = new CompartirResultadoDto(7);
@@ -119,9 +123,37 @@ class ComunidadDtosTest {
         // Assert
         assertThat(dto.videos()).containsExactly(video);
         assertThat(dto.comentarios().getFirst().puedeEliminar()).isTrue();
+        assertThat(dto.comentarios().getFirst().estado()).isEqualTo("EN_REVISION");
+        assertThat(dto.comentarios().getFirst().puedeReportar()).isFalse();
         assertThat(dto.valoracion().miValoracion()).isEqualTo(5);
         assertThat(dto.puedeEditar()).isTrue();
         assertThat(compartido.evento()).isEqualTo("Copa");
         assertThat(resultado.vecesCompartido()).isEqualTo(dto.vecesCompartido());
+    }
+
+    @Test
+    void reporteSinMotivoNoEsValido() {
+        // Arrange
+        ReporteRequest sinMotivo = new ReporteRequest(null);
+        ReporteRequest valido = new ReporteRequest(MotivoReporte.SPAM);
+
+        // Act
+        Set<ConstraintViolation<ReporteRequest>> errores = validador.validate(sinMotivo);
+
+        // Assert
+        assertThat(errores).extracting(ConstraintViolation::getMessage).containsExactly("Indica el motivo del reporte");
+        assertThat(validador.validate(valido)).isEmpty();
+        assertThat(valido.motivo()).isEqualTo(MotivoReporte.SPAM);
+    }
+
+    @Test
+    void elResultadoDelReporteIndicaSiQuedoEnRevision() {
+        // Arrange / Act
+        ReporteResultadoDto resultado = new ReporteResultadoDto(3, true);
+
+        // Assert
+        assertThat(resultado.reportes()).isEqualTo(3);
+        assertThat(resultado.enRevision()).isTrue();
+        assertThat(resultado).isEqualTo(new ReporteResultadoDto(3, true)).isNotEqualTo(new ReporteResultadoDto(2, false));
     }
 }

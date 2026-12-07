@@ -85,8 +85,34 @@ public final class ApiDtos {
         }
     }
 
+    /** {@code estado}: PUBLICADO o, solo para su autor, EN_REVISION (oculto hasta que un ADMIN lo revise). */
     public record Comentario(Long id, String autor, String avatar, String texto, LocalDateTime creadoEn,
-                             boolean puedeEliminar) {
+                             boolean puedeEliminar, String estado, boolean puedeReportar) {
+
+        public boolean enRevision() {
+            return "EN_REVISION".equals(estado);
+        }
+    }
+
+    public record ReporteRequest(String motivo) {
+    }
+
+    public record ReporteResultado(long reportes, boolean enRevision) {
+    }
+
+    /** [Solo ADMIN] Motivo opcional de la decision de moderacion. */
+    public record DecisionRequest(String motivo) {
+    }
+
+    /** [Solo ADMIN] Comentario visto desde el panel de moderacion. */
+    public record ComentarioModeracion(Long id, Long eventoId, String evento, String autor, String autorCuenta,
+                                       String texto, LocalDateTime creadoEn, String estado, String motivoRevision,
+                                       long reportes, List<String> motivosReporte, String moderadoPor,
+                                       LocalDateTime moderadoEn, String motivoModeracion) implements Serializable {
+    }
+
+    /** [Solo ADMIN] Comentarios de un estado y el total de cada estado. */
+    public record PanelModeracion(String estado, Map<String, Long> totales, List<ComentarioModeracion> comentarios) {
     }
 
     public record Valoracion(double promedio, long total, Integer miValoracion) {

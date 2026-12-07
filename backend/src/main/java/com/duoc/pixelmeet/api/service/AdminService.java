@@ -11,6 +11,7 @@ import com.duoc.pixelmeet.api.repository.ComentarioRepository;
 import com.duoc.pixelmeet.api.repository.CompartidoRepository;
 import com.duoc.pixelmeet.api.repository.EventoRepository;
 import com.duoc.pixelmeet.api.repository.MediaEventoRepository;
+import com.duoc.pixelmeet.api.repository.ReporteComentarioRepository;
 import com.duoc.pixelmeet.api.repository.RolRepository;
 import com.duoc.pixelmeet.api.repository.UsuarioRepository;
 import com.duoc.pixelmeet.api.repository.ValoracionRepository;
@@ -32,7 +33,7 @@ import java.util.Locale;
  *   <li>Un administrador no puede quitarse su propio rol ADMIN, desactivarse ni eliminarse.</li>
  *   <li>Siempre debe quedar al menos un administrador activo.</li>
  *   <li>Las contrasenas se validan y se guardan solo como hash BCrypt.</li>
- *   <li>Una cuenta con actividad (eventos, contenido, comentarios, valoraciones o compartidos) no se elimina:
+ *   <li>Una cuenta con actividad (eventos, contenido, comentarios, reportes, valoraciones o compartidos) no se elimina:
  *       se desactiva, para conservar la integridad y la trazabilidad de los datos.</li>
  *   <li>Cada cambio queda registrado en el log con el administrador que lo hizo.</li>
  * </ul>
@@ -51,11 +52,12 @@ public class AdminService {
     private final ValoracionRepository valoraciones;
     private final CompartidoRepository compartidos;
     private final MediaEventoRepository media;
+    private final ReporteComentarioRepository reportes;
 
     public AdminService(UsuarioRepository usuarios, RolRepository roles, PasswordEncoder passwordEncoder,
                         AliasUsuarios alias, EventoRepository eventos, ComentarioRepository comentarios,
                         ValoracionRepository valoraciones, CompartidoRepository compartidos,
-                        MediaEventoRepository media) {
+                        MediaEventoRepository media, ReporteComentarioRepository reportes) {
         this.usuarios = usuarios;
         this.roles = roles;
         this.passwordEncoder = passwordEncoder;
@@ -65,6 +67,7 @@ public class AdminService {
         this.valoraciones = valoraciones;
         this.compartidos = compartidos;
         this.media = media;
+        this.reportes = reportes;
     }
 
     @Transactional(readOnly = true)
@@ -180,7 +183,8 @@ public class AdminService {
                 || media.existsBySubidoPorId(usuarioId)
                 || comentarios.existsByAutorId(usuarioId)
                 || valoraciones.existsByUsuarioId(usuarioId)
-                || compartidos.existsByUsuarioId(usuarioId);
+                || compartidos.existsByUsuarioId(usuarioId)
+                || reportes.existsByUsuarioId(usuarioId);
     }
 
     private static String normalizar(String correo) {
