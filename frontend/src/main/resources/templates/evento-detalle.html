@@ -151,13 +151,14 @@
                                     <summary class="btn btn-link btn-sm p-0 text-body-secondary">Reportar</summary>
                                     <form method="post" class="d-flex flex-wrap gap-2 mt-2"
                                           th:action="@{/eventos/{id}/comentarios/{c}/reportar(id=${evento.id}, c=${c.id})}">
-                                        <label class="visually-hidden" th:for="'motivo-' + ${c.id}">Motivo del reporte</label>
-                                        <select class="form-select form-select-sm w-auto" name="motivo" required
-                                                th:id="'motivo-' + ${c.id}">
+                                        <label class="mb-0">
+                                        <span class="visually-hidden">Motivo del reporte</span>
+                                        <select class="form-select form-select-sm w-auto" name="motivo" required>
                                             <option value="" selected disabled>Motivo…</option>
                                             <option th:each="m : ${motivosReporte}" th:value="${m.key}"
                                                     th:text="${m.value}">Motivo</option>
                                         </select>
+                                        </label>
                                         <button type="submit" class="btn btn-outline-danger btn-sm">Enviar reporte</button>
                                     </form>
                                 </details>

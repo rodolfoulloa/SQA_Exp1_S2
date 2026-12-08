@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiDtos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.client</a> &gt; <span class="el_source">ApiDtos.java</span></div><h1>ApiDtos.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.client;
+
+import java.io.Serializable;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/** Estructuras JSON intercambiadas con la API (espejo de los DTO del backend). */
+public final class ApiDtos {
+
+    private ApiDtos() {
+    }
+
+<span class="fc" id="L15">    public record LoginRequest(String username, String password) {</span>
+    }
+
+<span class="fc" id="L18">    public record LoginResponse(String token, String tipo, Instant expiraEn, String username, String nombre,</span>
+                                List&lt;String&gt; roles) {
+    }
+
+<span class="fc" id="L22">    public record RegistroRequest(String nombre, String correo, String password) {</span>
+    }
+
+<span class="fc" id="L25">    public record Usuario(Long id, String username, String email, String nombre, boolean activo,</span>
+                          List&lt;String&gt; roles) implements Serializable {
+    }
+
+    /** [Solo ADMIN] Alta o edicion de una cuenta; al editar, una contrasena vacia conserva la actual. */
+<span class="fc" id="L30">    public record UsuarioAdminRequest(String nombre, String correo, String password, boolean admin,</span>
+                                      boolean activo) {
+    }
+
+<span class="fc" id="L34">    public record EventoResumen(Long id, String nombre, String videojuego, String tipo, String modalidad,</span>
+                                String pais, String ciudad, LocalDateTime fechaHora, String resumen,
+                                String precio, int interesados, boolean destacado, String portada) {
+
+        public boolean isOnline() {
+<span class="fc" id="L39">            return &quot;ONLINE&quot;.equals(modalidad);</span>
+        }
+    }
+
+<span class="fc" id="L43">    public record EventoDetalle(Long id, String nombre, String videojuego, String tipo, String modalidad,</span>
+                                String pais, String ciudad, LocalDateTime fechaHora, String resumen,
+                                String descripcion, String ubicacion, String enlaceAcceso, String organizador,
+                                String requisitos, String inscripcion, String precio, Integer cupos,
+                                int interesados, boolean destacado, List&lt;String&gt; fotos) {
+
+        public boolean isOnline() {
+<span class="fc" id="L50">            return &quot;ONLINE&quot;.equals(modalidad);</span>
+        }
+    }
+
+<span class="fc" id="L54">    public record EventoRequest(String nombre, String videojuego, String tipo, String modalidad, String pais,</span>
+                                String ciudad, LocalDateTime fechaHora, String resumen, String descripcion,
+                                String ubicacion, String enlaceAcceso, String requisitos, String inscripcion,
+                                String precio, Integer cupos) {
+    }
+
+<span class="fc" id="L60">    public record Banner(Long id, String marca, String mensaje, String llamado, String imagen) {</span>
+    }
+
+    public record Home(List&lt;EventoResumen&gt; recientes, List&lt;EventoResumen&gt; populares, List&lt;Banner&gt; banners,
+                       List&lt;Compartido&gt; compartidos) {
+
+<span class="fc" id="L66">        public Home {</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            compartidos = compartidos == null ? List.of() : compartidos;</span>
+<span class="fc" id="L68">        }</span>
+    }
+
+    // ---------------- Comunidad: fotos y videos, comentarios, valoraciones y compartir ----------------
+
+<span class="fc" id="L73">    public record Media(Long id, String tipo, String plataforma, String videoId, String subidoPor,</span>
+                        LocalDateTime creadoEn) {
+
+        /** URL del video en su plataforma, armada solo con el id validado por la API. */
+        public String urlVideo() {
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (&quot;YOUTUBE&quot;.equals(plataforma)) {</span>
+<span class="fc" id="L79">                return &quot;https://www.youtube.com/watch?v=&quot; + videoId;</span>
+            }
+<span class="fc bfc" id="L81" title="All 2 branches covered.">            if (&quot;VIMEO&quot;.equals(plataforma)) {</span>
+<span class="fc" id="L82">                return &quot;https://vimeo.com/&quot; + videoId;</span>
+            }
+<span class="fc" id="L84">            return null;</span>
+        }
+    }
+
+    /** {@code estado}: PUBLICADO o, solo para su autor, EN_REVISION (oculto hasta que un ADMIN lo revise). */
+<span class="fc" id="L89">    public record Comentario(Long id, String autor, String avatar, String texto, LocalDateTime creadoEn,</span>
+                             boolean puedeEliminar, String estado, boolean puedeReportar) {
+
+        public boolean enRevision() {
+<span class="fc" id="L93">            return &quot;EN_REVISION&quot;.equals(estado);</span>
+        }
+    }
+
+<span class="fc" id="L97">    public record ReporteRequest(String motivo) {</span>
+    }
+
+<span class="fc" id="L100">    public record ReporteResultado(long reportes, boolean enRevision) {</span>
+    }
+
+    /** [Solo ADMIN] Motivo opcional de la decision de moderacion. */
+<span class="fc" id="L104">    public record DecisionRequest(String motivo) {</span>
+    }
+
+    /** [Solo ADMIN] Comentario visto desde el panel de moderacion. */
+<span class="fc" id="L108">    public record ComentarioModeracion(Long id, Long eventoId, String evento, String autor, String autorCuenta,</span>
+                                       String texto, LocalDateTime creadoEn, String estado, String motivoRevision,
+                                       long reportes, List&lt;String&gt; motivosReporte, String moderadoPor,
+                                       LocalDateTime moderadoEn, String motivoModeracion) implements Serializable {
+    }
+
+    /** [Solo ADMIN] Comentarios de un estado y el total de cada estado. */
+<span class="fc" id="L115">    public record PanelModeracion(String estado, Map&lt;String, Long&gt; totales, List&lt;ComentarioModeracion&gt; comentarios) {</span>
+    }
+
+<span class="fc" id="L118">    public record Valoracion(double promedio, long total, Integer miValoracion) {</span>
+
+        /** Estrellas a mostrar llenas (promedio redondeado, entre 0 y 5). */
+        public int llenas() {
+<span class="fc" id="L122">            return (int) Math.max(0, Math.min(5, Math.round(promedio)));</span>
+        }
+
+        public int vacias() {
+<span class="fc" id="L126">            return 5 - llenas();</span>
+        }
+    }
+
+<span class="fc" id="L130">    public record Comunidad(Long eventoId, boolean puedeEditar, List&lt;Media&gt; fotos, List&lt;Media&gt; videos,</span>
+                            List&lt;Comentario&gt; comentarios, Valoracion valoracion, long vecesCompartido) {
+    }
+
+<span class="fc" id="L134">    public record Compartido(Long eventoId, String evento, String usuario, String avatar, String mensaje,</span>
+                             LocalDateTime creadoEn) {
+    }
+
+<span class="fc" id="L138">    public record CompartirRequest(String canal, String mensaje) {</span>
+    }
+
+<span class="fc" id="L141">    public record CompartirResultado(long vecesCompartido) {</span>
+    }
+
+<span class="fc" id="L144">    public record VideoRequest(String url) {</span>
+    }
+
+<span class="fc" id="L147">    public record ComentarioRequest(String texto) {</span>
+    }
+
+<span class="fc" id="L150">    public record ValoracionRequest(Integer estrellas) {</span>
+    }
+
+    /** Bytes de una foto y su tipo, tal como los entrega la API. */
+<span class="fc" id="L154">    public record Foto(byte[] datos, String contentType) {</span>
+
+        // equals/hashCode/toString consideran el contenido del arreglo, no su referencia (java:S6218).
+        @Override
+        public boolean equals(Object o) {
+<span class="fc bfc" id="L159" title="All 2 branches covered.">            return o instanceof Foto otra &amp;&amp; java.util.Arrays.equals(datos, otra.datos)</span>
+<span class="fc bfc" id="L160" title="All 4 branches covered.">                    &amp;&amp; java.util.Objects.equals(contentType, otra.contentType);</span>
+        }
+
+        @Override
+        public int hashCode() {
+<span class="fc" id="L165">            return 31 * java.util.Arrays.hashCode(datos) + java.util.Objects.hashCode(contentType);</span>
+        }
+
+        @Override
+        public String toString() {
+<span class="fc bfc" id="L170" title="All 2 branches covered.">            return &quot;Foto[&quot; + (datos == null ? 0 : datos.length) + &quot; bytes, &quot; + contentType + &quot;]&quot;;</span>
+        }
+    }
+
+<span class="fc" id="L174">    public record Filtros(List&lt;String&gt; videojuegos, List&lt;String&gt; tipos, List&lt;String&gt; paises,</span>
+                          List&lt;String&gt; ciudades, List&lt;String&gt; modalidades) {
+
+        public static Filtros vacios() {
+<span class="fc" id="L178">            return new Filtros(List.of(), List.of(), List.of(), List.of(), List.of(&quot;PRESENCIAL&quot;, &quot;ONLINE&quot;));</span>
+        }
+    }
+
+<span class="fc" id="L182">    public record Perfil(String cuenta, String nombre, String nombreUsuario, String avatar, List&lt;String&gt; juegos,</span>
+                         boolean notifCorreo, boolean notifPush, boolean notifNuevosEventos) {
+    }
+
+<span class="fc" id="L186">    public record PerfilRequest(String nombreUsuario, String avatar, List&lt;String&gt; juegos, boolean notifCorreo,</span>
+                                boolean notifPush, boolean notifNuevosEventos) {
+    }
+
+<span class="fc" id="L190">    public record ApiError(Instant fecha, int estado, String error, String mensaje, String ruta,</span>
+                           Map&lt;String, String&gt; campos) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

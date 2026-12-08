@@ -1,0 +1,349 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComunidadService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.service</a> &gt; <span class="el_source">ComunidadService.java</span></div><h1>ComunidadService.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.service;
+
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ComentarioDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartidoDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirRequest;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.CompartirResultadoDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.EventoComunidadDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.MediaDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ReporteResultadoDto;
+import com.duoc.pixelmeet.api.dto.ComunidadDtos.ValoracionDto;
+import com.duoc.pixelmeet.api.exception.ConflictoException;
+import com.duoc.pixelmeet.api.exception.RecursoNoEncontradoException;
+import com.duoc.pixelmeet.api.exception.ValidacionException;
+import com.duoc.pixelmeet.api.model.CanalCompartir;
+import com.duoc.pixelmeet.api.model.Comentario;
+import com.duoc.pixelmeet.api.model.Compartido;
+import com.duoc.pixelmeet.api.model.Evento;
+import com.duoc.pixelmeet.api.model.MediaEvento;
+import com.duoc.pixelmeet.api.model.MotivoReporte;
+import com.duoc.pixelmeet.api.model.ReporteComentario;
+import com.duoc.pixelmeet.api.model.Rol;
+import com.duoc.pixelmeet.api.model.TipoMedia;
+import com.duoc.pixelmeet.api.model.Usuario;
+import com.duoc.pixelmeet.api.model.Valoracion;
+import com.duoc.pixelmeet.api.repository.ComentarioRepository;
+import com.duoc.pixelmeet.api.repository.CompartidoRepository;
+import com.duoc.pixelmeet.api.repository.EventoRepository;
+import com.duoc.pixelmeet.api.repository.MediaEventoRepository;
+import com.duoc.pixelmeet.api.repository.ReporteComentarioRepository;
+import com.duoc.pixelmeet.api.repository.UsuarioRepository;
+import com.duoc.pixelmeet.api.repository.ValoracionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Funcionalidades privadas de comunidad: fotos y videos, comentarios, valoraciones y compartir.
+ * El usuario siempre se toma del token; los permisos sobre cada recurso se revisan aqui (no solo por ruta),
+ * para evitar acceso a objetos ajenos (IDOR).
+ */
+@Service
+public class ComunidadService {
+
+    static final int MAX_FOTOS = 10;
+    static final int MAX_VIDEOS = 5;
+    /** Con esta cantidad de reportes de usuarios distintos, un comentario se oculta y pasa a revision. */
+    static final int REPORTES_PARA_REVISION = 3;
+
+<span class="fc" id="L60">    private static final Logger log = LoggerFactory.getLogger(ComunidadService.class);</span>
+
+    private final EventoRepository eventos;
+    private final UsuarioRepository usuarios;
+    private final MediaEventoRepository media;
+    private final ComentarioRepository comentarios;
+    private final ValoracionRepository valoraciones;
+    private final CompartidoRepository compartidos;
+    private final AlmacenFotos almacen;
+    private final Clock clock;
+    private final ReporteComentarioRepository reportes;
+    private final FiltroContenido filtro;
+
+    public ComunidadService(EventoRepository eventos, UsuarioRepository usuarios, MediaEventoRepository media,
+                            ComentarioRepository comentarios, ValoracionRepository valoraciones,
+                            CompartidoRepository compartidos, AlmacenFotos almacen, Clock clock,
+<span class="fc" id="L76">                            ReporteComentarioRepository reportes, FiltroContenido filtro) {</span>
+<span class="fc" id="L77">        this.eventos = eventos;</span>
+<span class="fc" id="L78">        this.usuarios = usuarios;</span>
+<span class="fc" id="L79">        this.media = media;</span>
+<span class="fc" id="L80">        this.comentarios = comentarios;</span>
+<span class="fc" id="L81">        this.valoraciones = valoraciones;</span>
+<span class="fc" id="L82">        this.compartidos = compartidos;</span>
+<span class="fc" id="L83">        this.almacen = almacen;</span>
+<span class="fc" id="L84">        this.clock = clock;</span>
+<span class="fc" id="L85">        this.reportes = reportes;</span>
+<span class="fc" id="L86">        this.filtro = filtro;</span>
+<span class="fc" id="L87">    }</span>
+
+    // ---------------- Lectura ----------------
+
+    @Transactional(readOnly = true)
+    public EventoComunidadDto comunidad(Long eventoId, String username) {
+<span class="fc" id="L93">        Evento evento = evento(eventoId);</span>
+<span class="fc" id="L94">        Usuario usuario = usuario(username);</span>
+<span class="fc" id="L95">        List&lt;MediaEvento&gt; todo = media.findByEventoIdOrderByCreadoEnAsc(eventoId);</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        List&lt;MediaDto&gt; fotos = todo.stream().filter(m -&gt; m.getTipo() == TipoMedia.FOTO).map(ComunidadService::dto).toList();</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        List&lt;MediaDto&gt; videos = todo.stream().filter(m -&gt; m.getTipo() == TipoMedia.VIDEO).map(ComunidadService::dto).toList();</span>
+<span class="fc" id="L98">        List&lt;ComentarioDto&gt; lista = comentarios.visiblesPara(eventoId, usuario.getId(), PageRequest.of(0, 50)).stream()</span>
+<span class="fc" id="L99">                .map(c -&gt; dto(c, usuario)).toList();</span>
+<span class="fc" id="L100">        return new EventoComunidadDto(eventoId, puedeEditar(evento, usuario), fotos, videos, lista,</span>
+<span class="fc" id="L101">                valoracion(eventoId, usuario), compartidos.countByEventoId(eventoId));</span>
+    }
+
+    /** Bytes y tipo de una foto. equals/hashCode/toString consideran el contenido del arreglo (java:S6218). */
+<span class="fc" id="L105">    public record ContenidoFoto(byte[] datos, String contentType) {</span>
+
+        @Override
+        public boolean equals(Object o) {
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            return o instanceof ContenidoFoto otra &amp;&amp; java.util.Arrays.equals(datos, otra.datos)</span>
+<span class="fc bfc" id="L110" title="All 4 branches covered.">                    &amp;&amp; Objects.equals(contentType, otra.contentType);</span>
+        }
+
+        @Override
+        public int hashCode() {
+<span class="fc" id="L115">            return 31 * java.util.Arrays.hashCode(datos) + Objects.hashCode(contentType);</span>
+        }
+
+        @Override
+        public String toString() {
+<span class="fc bfc" id="L120" title="All 2 branches covered.">            return &quot;ContenidoFoto[&quot; + (datos == null ? 0 : datos.length) + &quot; bytes, &quot; + contentType + &quot;]&quot;;</span>
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public ContenidoFoto foto(Long eventoId, Long mediaId) {
+<span class="fc" id="L126">        MediaEvento m = media.findByIdAndEventoId(mediaId, eventoId)</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                .filter(x -&gt; x.getTipo() == TipoMedia.FOTO)</span>
+<span class="fc" id="L128">                .orElseThrow(() -&gt; new RecursoNoEncontradoException(&quot;Imagen no encontrada&quot;));</span>
+<span class="fc" id="L129">        return new ContenidoFoto(almacen.leer(m.getArchivo()), m.getContentType());</span>
+    }
+
+    /** Muro &quot;Compartidos por la comunidad&quot; de la pagina de inicio. */
+    @Transactional(readOnly = true)
+    public List&lt;CompartidoDto&gt; compartidosRecientes() {
+<span class="fc" id="L135">        return compartidos.findTop6ByCanalOrderByCreadoEnDesc(CanalCompartir.SITIO).stream()</span>
+<span class="fc" id="L136">                .map(c -&gt; new CompartidoDto(c.getEvento().getId(), c.getEvento().getNombre(),</span>
+<span class="fc" id="L137">                        c.getUsuario().getNombreUsuario(), c.getUsuario().getAvatar(), c.getMensaje(),</span>
+<span class="fc" id="L138">                        c.getCreadoEn()))</span>
+<span class="fc" id="L139">                .toList();</span>
+    }
+
+    // ---------------- Fotos y videos (solo quien publico el evento o un ADMIN) ----------------
+
+    @Transactional
+    public MediaDto agregarFoto(Long eventoId, String username, MultipartFile archivo) {
+<span class="fc" id="L146">        Evento evento = evento(eventoId);</span>
+<span class="fc" id="L147">        Usuario usuario = usuario(username);</span>
+<span class="fc" id="L148">        exigirEdicion(evento, usuario);</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        if (media.countByEventoIdAndTipo(eventoId, TipoMedia.FOTO) &gt;= MAX_FOTOS) {</span>
+<span class="fc" id="L150">            throw new ValidacionException(&quot;archivo&quot;, &quot;El evento ya tiene el máximo de &quot; + MAX_FOTOS + &quot; fotos&quot;);</span>
+        }
+<span class="fc" id="L152">        AlmacenFotos.FotoGuardada guardada = almacen.guardar(archivo);</span>
+        // Si la transaccion falla despues de escribir el archivo, se borra para no dejar huerfanos.
+<span class="fc" id="L154">        alRevertir(() -&gt; almacen.eliminar(guardada.archivo()));</span>
+<span class="fc" id="L155">        MediaEvento m = media.save(MediaEvento.foto(evento, usuario, guardada.archivo(), guardada.contentType(),</span>
+<span class="fc" id="L156">                LocalDateTime.now(clock)));</span>
+<span class="fc" id="L157">        return dto(m);</span>
+    }
+
+    @Transactional
+    public MediaDto agregarVideo(Long eventoId, String username, String url) {
+<span class="fc" id="L162">        Evento evento = evento(eventoId);</span>
+<span class="fc" id="L163">        Usuario usuario = usuario(username);</span>
+<span class="fc" id="L164">        exigirEdicion(evento, usuario);</span>
+<span class="fc" id="L165">        VideoEnlace.Video video = VideoEnlace.reconocer(url).orElseThrow(() -&gt; new ValidacionException(&quot;url&quot;,</span>
+                &quot;Usa un enlace https de YouTube o Vimeo&quot;));
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        if (media.countByEventoIdAndTipo(eventoId, TipoMedia.VIDEO) &gt;= MAX_VIDEOS) {</span>
+<span class="fc" id="L168">            throw new ValidacionException(&quot;url&quot;, &quot;El evento ya tiene el máximo de &quot; + MAX_VIDEOS + &quot; videos&quot;);</span>
+        }
+<span class="fc" id="L170">        MediaEvento m = media.save(MediaEvento.video(evento, usuario, video.plataforma(), video.id(),</span>
+<span class="fc" id="L171">                LocalDateTime.now(clock)));</span>
+<span class="fc" id="L172">        return dto(m);</span>
+    }
+
+    @Transactional
+    public void eliminarMedia(Long eventoId, Long mediaId, String username) {
+<span class="fc" id="L177">        Evento evento = evento(eventoId);</span>
+<span class="fc" id="L178">        exigirEdicion(evento, usuario(username));</span>
+<span class="fc" id="L179">        MediaEvento m = media.findByIdAndEventoId(mediaId, eventoId)</span>
+<span class="fc" id="L180">                .orElseThrow(() -&gt; new RecursoNoEncontradoException(&quot;Contenido no encontrado&quot;));</span>
+<span class="fc" id="L181">        media.delete(m);</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        if (m.getTipo() == TipoMedia.FOTO) {</span>
+<span class="fc" id="L183">            String archivo = m.getArchivo();</span>
+<span class="fc" id="L184">            alConfirmar(() -&gt; almacen.eliminar(archivo));</span>
+        }
+<span class="fc" id="L186">    }</span>
+
+    // ---------------- Comentarios y valoraciones ----------------
+
+    @Transactional
+    public ComentarioDto comentar(Long eventoId, String username, String texto) {
+<span class="fc" id="L192">        Evento evento = evento(eventoId);</span>
+<span class="fc" id="L193">        Usuario usuario = usuario(username);</span>
+<span class="fc" id="L194">        String limpio = texto.strip();</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        if (limpio.isEmpty()) {</span>
+<span class="fc" id="L196">            throw new ValidacionException(&quot;texto&quot;, &quot;El comentario no puede estar vacío&quot;);</span>
+        }
+<span class="fc" id="L198">        Comentario nuevo = new Comentario(evento, usuario, limpio, LocalDateTime.now(clock));</span>
+<span class="fc" id="L199">        filtro.revisar(limpio).ifPresent(categoria -&gt; {</span>
+<span class="fc" id="L200">            nuevo.enviarARevision(&quot;Filtro automático: &quot; + categoria);</span>
+<span class="fc" id="L201">            log.warn(&quot;Comentario de '{}' en el evento #{} enviado a revisión por el filtro ({})&quot;,</span>
+<span class="fc" id="L202">                    usuario.getUsername(), eventoId, categoria);</span>
+<span class="fc" id="L203">        });</span>
+<span class="fc" id="L204">        Comentario c = comentarios.save(nuevo);</span>
+<span class="fc" id="L205">        return dto(c, usuario);</span>
+    }
+
+    /**
+     * Un usuario reporta un comentario publicado por otro. Cada usuario reporta una sola vez; al llegar a
+     * {@value #REPORTES_PARA_REVISION} reportes el comentario se oculta hasta que un administrador lo revise.
+     */
+    @Transactional
+    public ReporteResultadoDto reportarComentario(Long eventoId, Long comentarioId, String username,
+                                                  MotivoReporte motivo) {
+<span class="fc" id="L215">        Usuario usuario = usuario(username);</span>
+<span class="fc" id="L216">        Comentario c = comentarios.findByIdAndEventoId(comentarioId, eventoId)</span>
+<span class="fc" id="L217">                .filter(Comentario::estaPublicado)</span>
+<span class="fc" id="L218">                .orElseThrow(() -&gt; new RecursoNoEncontradoException(&quot;Comentario no encontrado&quot;));</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        if (Objects.equals(c.getAutor().getId(), usuario.getId())) {</span>
+<span class="fc" id="L220">            throw new ValidacionException(&quot;comentario&quot;, &quot;No puedes reportar tu propio comentario&quot;);</span>
+        }
+<span class="fc bfc" id="L222" title="All 2 branches covered.">        if (reportes.existsByComentarioIdAndUsuarioId(comentarioId, usuario.getId())) {</span>
+<span class="fc" id="L223">            throw new ConflictoException(&quot;comentario&quot;, &quot;Ya reportaste este comentario&quot;);</span>
+        }
+<span class="fc" id="L225">        reportes.save(new ReporteComentario(c, usuario, motivo, LocalDateTime.now(clock)));</span>
+<span class="fc" id="L226">        long total = reportes.countByComentarioId(comentarioId);</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        if (total &gt;= REPORTES_PARA_REVISION) {</span>
+<span class="fc" id="L228">            c.enviarARevision(&quot;Reportado por &quot; + total + &quot; usuarios&quot;);</span>
+<span class="fc" id="L229">            log.warn(&quot;Comentario #{} oculto y enviado a revisión: {} reportes&quot;, comentarioId, total);</span>
+        }
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        return new ReporteResultadoDto(total, !c.estaPublicado());</span>
+    }
+
+    @Transactional
+    public void eliminarComentario(Long eventoId, Long comentarioId, String username) {
+<span class="fc" id="L236">        Usuario usuario = usuario(username);</span>
+<span class="fc" id="L237">        Comentario c = comentarios.findByIdAndEventoId(comentarioId, eventoId)</span>
+<span class="fc" id="L238">                .orElseThrow(() -&gt; new RecursoNoEncontradoException(&quot;Comentario no encontrado&quot;));</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">        if (!puedeEliminar(c, usuario)) {</span>
+<span class="fc" id="L240">            throw new AccessDeniedException(&quot;Solo el autor o un administrador pueden eliminar el comentario&quot;);</span>
+        }
+<span class="fc" id="L242">        reportes.eliminarDelComentario(c.getId());</span>
+<span class="fc" id="L243">        comentarios.delete(c);</span>
+<span class="fc" id="L244">    }</span>
+
+    @Transactional
+    public ValoracionDto valorar(Long eventoId, String username, int estrellas) {
+<span class="fc" id="L248">        Evento evento = evento(eventoId);</span>
+<span class="fc" id="L249">        Usuario usuario = usuario(username);</span>
+<span class="fc" id="L250">        LocalDateTime ahora = LocalDateTime.now(clock);</span>
+<span class="fc" id="L251">        valoraciones.findByEventoIdAndUsuarioId(eventoId, usuario.getId())</span>
+<span class="fc" id="L252">                .ifPresentOrElse(v -&gt; v.actualizar(estrellas, ahora),</span>
+<span class="fc" id="L253">                        () -&gt; valoraciones.save(new Valoracion(evento, usuario, estrellas, ahora)));</span>
+<span class="fc" id="L254">        valoraciones.flush();</span>
+<span class="fc" id="L255">        return valoracion(eventoId, usuario);</span>
+    }
+
+    // ---------------- Compartir ----------------
+
+    @Transactional
+    public CompartirResultadoDto compartir(Long eventoId, String username, CompartirRequest req) {
+<span class="fc" id="L262">        Evento evento = evento(eventoId);</span>
+<span class="fc" id="L263">        Usuario usuario = usuario(username);</span>
+<span class="fc" id="L264">        String mensaje = null;</span>
+<span class="fc bfc" id="L265" title="All 6 branches covered.">        if (req.canal() == CanalCompartir.SITIO &amp;&amp; req.mensaje() != null &amp;&amp; !req.mensaje().isBlank()) {</span>
+<span class="fc" id="L266">            mensaje = req.mensaje().strip();</span>
+        }
+<span class="fc" id="L268">        compartidos.save(new Compartido(evento, usuario, req.canal(), mensaje, LocalDateTime.now(clock)));</span>
+<span class="fc" id="L269">        return new CompartirResultadoDto(compartidos.countByEventoId(eventoId));</span>
+    }
+
+    // ---------------- Auxiliares ----------------
+
+    private Evento evento(Long id) {
+<span class="fc" id="L275">        return eventos.findById(id).orElseThrow(() -&gt; new RecursoNoEncontradoException(&quot;Evento no encontrado&quot;));</span>
+    }
+
+    private Usuario usuario(String username) {
+<span class="fc" id="L279">        return usuarios.findByUsernameIgnoreCase(username)</span>
+<span class="fc" id="L280">                .orElseThrow(() -&gt; new RecursoNoEncontradoException(&quot;Usuario no encontrado&quot;));</span>
+    }
+
+    private static boolean esAdmin(Usuario u) {
+<span class="fc" id="L284">        return u.getRoles().stream().anyMatch(r -&gt; Rol.ADMIN.equals(r.getNombre()));</span>
+    }
+
+    static boolean puedeEditar(Evento evento, Usuario usuario) {
+<span class="fc bfc" id="L288" title="All 4 branches covered.">        return esAdmin(usuario) || (evento.getPublicadoPor() != null</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">                &amp;&amp; Objects.equals(evento.getPublicadoPor().getId(), usuario.getId()));</span>
+    }
+
+    private static void exigirEdicion(Evento evento, Usuario usuario) {
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        if (!puedeEditar(evento, usuario)) {</span>
+<span class="fc" id="L294">            throw new AccessDeniedException(&quot;Solo quien publicó el evento puede agregar o quitar fotos y videos&quot;);</span>
+        }
+<span class="fc" id="L296">    }</span>
+
+    private static boolean puedeEliminar(Comentario c, Usuario usuario) {
+<span class="fc bfc" id="L299" title="All 4 branches covered.">        return esAdmin(usuario) || Objects.equals(c.getAutor().getId(), usuario.getId());</span>
+    }
+
+    private ValoracionDto valoracion(Long eventoId, Usuario usuario) {
+<span class="fc" id="L303">        long total = valoraciones.countByEventoId(eventoId);</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">        double promedio = total == 0 ? 0 : Math.round(valoraciones.promedio(eventoId) * 10) / 10.0;</span>
+<span class="fc" id="L305">        Integer mia = valoraciones.findByEventoIdAndUsuarioId(eventoId, usuario.getId())</span>
+<span class="fc" id="L306">                .map(Valoracion::getEstrellas).orElse(null);</span>
+<span class="fc" id="L307">        return new ValoracionDto(promedio, total, mia);</span>
+    }
+
+    private static MediaDto dto(MediaEvento m) {
+<span class="fc" id="L311">        return new MediaDto(m.getId(), m.getTipo().name(), m.getPlataforma(), m.getVideoId(),</span>
+<span class="fc" id="L312">                m.getSubidoPor().getNombreUsuario(), m.getCreadoEn());</span>
+    }
+
+    private ComentarioDto dto(Comentario c, Usuario usuario) {
+<span class="fc" id="L316">        boolean propio = Objects.equals(c.getAutor().getId(), usuario.getId());</span>
+<span class="fc bfc" id="L317" title="All 4 branches covered.">        boolean puedeReportar = !propio &amp;&amp; c.estaPublicado()</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">                &amp;&amp; !reportes.existsByComentarioIdAndUsuarioId(c.getId(), usuario.getId());</span>
+<span class="fc" id="L319">        return new ComentarioDto(c.getId(), c.getAutor().getNombreUsuario(), c.getAutor().getAvatar(),</span>
+<span class="fc" id="L320">                c.getTexto(), c.getCreadoEn(), puedeEliminar(c, usuario), c.getEstado().name(), puedeReportar);</span>
+    }
+
+    private static void alRevertir(Runnable accion) {
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        if (TransactionSynchronizationManager.isSynchronizationActive()) {</span>
+<span class="fc" id="L325">            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {</span>
+                @Override
+                public void afterCompletion(int status) {
+<span class="fc bfc" id="L328" title="All 2 branches covered.">                    if (status == STATUS_ROLLED_BACK) {</span>
+<span class="fc" id="L329">                        accion.run();</span>
+                    }
+<span class="fc" id="L331">                }</span>
+            });
+        }
+<span class="fc" id="L334">    }</span>
+
+    private static void alConfirmar(Runnable accion) {
+<span class="fc bfc" id="L337" title="All 2 branches covered.">        if (TransactionSynchronizationManager.isSynchronizationActive()) {</span>
+<span class="fc" id="L338">            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {</span>
+                @Override
+                public void afterCommit() {
+<span class="fc" id="L341">                    accion.run();</span>
+<span class="fc" id="L342">                }</span>
+            });
+        } else {
+<span class="fc" id="L345">            accion.run();</span>
+        }
+<span class="fc" id="L347">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

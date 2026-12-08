@@ -1,7 +1,7 @@
 # PixelMeet · SQA_Exp1_S2
 
-Actividad formativa **"Verificando la cobertura de pruebas unitarias"**
-(ISY2202 · Seguridad y Calidad en el Desarrollo de Software · Duoc UC · Experiencia 3, Semana 7).
+Actividad sumativa **"Asegurando la calidad de la aplicación web"**
+(ISY2202 · Seguridad y Calidad en el Desarrollo de Software · Duoc UC · Experiencia 3, Semana 8).
 
 PixelMeet reúne los eventos de la comunidad gamer. En la semana 1 era una sola aplicación Thymeleaf
 con datos en memoria; en las semanas 2 y 3 se separó en frontend y API con JWT, roles, MySQL, HTTPS
@@ -20,6 +20,11 @@ En la **semana 7** se agrega la **moderación de comentarios** (privada): un fil
 comentarios ofensivos o ilegales, los usuarios pueden reportarlos y un ADMIN los aprueba o rechaza. Se investigaron
 herramientas de cobertura y se midió con **JaCoCo** (mínimo exigido: 60 %). Informe:
 [`docs/Exp3_S7_Grupo20_informe.pdf`](docs/Exp3_S7_Grupo20_informe.pdf).
+En la **semana 8** se usó JaCoCo y SonarQube para mejorar la calidad: se eliminó código muerto y duplicación, se
+corrigieron pruebas que no verificaban nada y se agregaron **pruebas de ética y ausencia de sesgos**, que encontraron
+y corrigieron un sesgo real en la validación de nombres. Resultado: **100 % de cobertura** en ambas capas y Quality
+Gate aprobado. Informe: [`docs/Exp3_S8_Grupo20_informe.pdf`](docs/Exp3_S8_Grupo20_informe.pdf) · reporte de la
+herramienta: [`docs/Exp3_S8_Grupo20_reporte_jacoco.pdf`](docs/Exp3_S8_Grupo20_reporte_jacoco.pdf).
 
 ## Arquitectura
 
@@ -190,8 +195,8 @@ En Windows se usa `.\mvnw.cmd` y las variables se definen con `$env:VARIABLE="va
 ## Pruebas
 
 ```bash
-cd backend  && ./mvnw clean verify    # 405 pruebas (H2 en memoria, no requiere MySQL)
-cd frontend && ./mvnw clean verify    # 302 pruebas (API simulada)
+cd backend  && ./mvnw clean verify    # 428 pruebas (H2 en memoria, no requiere MySQL)
+cd frontend && ./mvnw clean verify    # 383 pruebas (API simulada)
 ```
 
 `verify` ejecuta las pruebas (JUnit 5, Mockito, AssertJ y Spring Test, incluidos en
@@ -200,14 +205,19 @@ y **falla si la cobertura de líneas o de instrucciones baja del 90 %** (propied
 
 | Capa | Clases | Clases de prueba | Pruebas | Líneas | Instrucciones | Ramas |
 |---|---|---|---|---|---|---|
-| Backend | 74 | 81 | 405 | 99,4 % | 99,6 % | 97,7 % |
-| Frontend | 26 | 29 | 302 | 99,6 % | 99,8 % | 98,7 % |
+| Backend | 74 | 82 | 428 | 100 % | 100 % | 100 % |
+| Frontend | 27 | 31 | 383 | 100 % | 100 % | 100 % |
 
 - **Una clase de prueba por clase** (`<Clase>Test`, mismo paquete). La prueba global de cada aplicación es
   `PixelMeetApiApplicationTests` / `PixelMeetWebApplicationTests` (`contextLoads()`).
 - Estructura **Arrange · Act · Assert**. Servicios, controladores y filtros con Mockito; repositorios con
   `@DataJpaTest`; el cliente HTTP del frontend contra un servidor HTTP simulado.
-- Solo queda sin cubrir el método `main` de cada aplicación y algunas validaciones defensivas inalcanzables.
+- Sin código sin cubrir: el código muerto que señalaba JaCoCo se eliminó y el método `main` se prueba con
+  `SpringApplication` simulada. Los reportes inicial y final de la semana 8 están en `reportes/jacoco/`.
+- **Ética y sesgos** (`etica/EticaYSesgosTest` y `etica/EticaYSesgosWebTest`): nombres de distintas culturas
+  (incluidos apóstrofo tipográfico y acentos combinados), el filtro no censura menciones de grupos de identidad,
+  un ADMIN no se salta las reglas, ninguna respuesta expone contraseñas ni correos, el login no revela qué cuentas
+  existen y las decisiones de moderación quedan registradas.
 
 Qué cubren, entre otros:
 

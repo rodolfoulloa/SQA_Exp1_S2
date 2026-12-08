@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventoService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.service</a> &gt; <span class="el_source">EventoService.java</span></div><h1>EventoService.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.service;
+
+import com.duoc.pixelmeet.api.dto.BannerDto;
+import com.duoc.pixelmeet.api.dto.BusquedaEventos;
+import com.duoc.pixelmeet.api.dto.EventoDetalleDto;
+import com.duoc.pixelmeet.api.dto.EventoRequest;
+import com.duoc.pixelmeet.api.dto.EventoResumenDto;
+import com.duoc.pixelmeet.api.dto.FiltrosDto;
+import com.duoc.pixelmeet.api.dto.HomeDto;
+import com.duoc.pixelmeet.api.exception.RecursoNoEncontradoException;
+import com.duoc.pixelmeet.api.exception.ValidacionException;
+import com.duoc.pixelmeet.api.model.Evento;
+import com.duoc.pixelmeet.api.model.Modalidad;
+import com.duoc.pixelmeet.api.repository.BannerRepository;
+import com.duoc.pixelmeet.api.repository.EventoRepository;
+import com.duoc.pixelmeet.api.repository.UsuarioRepository;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+@Service
+@Transactional(readOnly = true)
+public class EventoService {
+
+    private static final int MAX_TEXTO = 60;
+
+    private final EventoRepository eventos;
+    private final BannerRepository banners;
+    private final UsuarioRepository usuarios;
+    private final Clock clock;
+
+    public EventoService(EventoRepository eventos, BannerRepository banners, UsuarioRepository usuarios,
+<span class="fc" id="L43">                         Clock clock) {</span>
+<span class="fc" id="L44">        this.eventos = eventos;</span>
+<span class="fc" id="L45">        this.banners = banners;</span>
+<span class="fc" id="L46">        this.usuarios = usuarios;</span>
+<span class="fc" id="L47">        this.clock = clock;</span>
+<span class="fc" id="L48">    }</span>
+
+    /** Datos de la pagina de inicio: recientes, populares y avisos comerciales. */
+    public HomeDto home(int cantidad) {
+<span class="fc" id="L52">        LocalDateTime ahora = LocalDateTime.now(clock);</span>
+<span class="fc" id="L53">        PageRequest top = PageRequest.of(0, cantidad);</span>
+<span class="fc" id="L54">        return new HomeDto(</span>
+<span class="fc" id="L55">                eventos.findByFechaHoraAfterOrderByPublicadoEnDesc(ahora, top).stream()</span>
+<span class="fc" id="L56">                        .map(EventoResumenDto::desde).toList(),</span>
+<span class="fc" id="L57">                eventos.findByFechaHoraAfterOrderByInteresadosDesc(ahora, top).stream()</span>
+<span class="fc" id="L58">                        .map(EventoResumenDto::desde).toList(),</span>
+<span class="fc" id="L59">                banners.findByActivoTrueOrderByOrdenAsc().stream().map(BannerDto::desde).toList(),</span>
+<span class="fc" id="L60">                List.of());</span>
+    }
+
+    /**
+     * Busca eventos con filtros opcionales. Se usa la API Criteria de JPA, por lo que todos los
+     * valores viajan como parametros de la consulta (sin concatenar SQL).
+     */
+    public List&lt;EventoResumenDto&gt; buscar(BusquedaEventos f) {
+<span class="fc bfc" id="L68" title="All 6 branches covered.">        if (f.desde() != null &amp;&amp; f.hasta() != null &amp;&amp; f.hasta().isBefore(f.desde())) {</span>
+<span class="fc" id="L69">            throw new IllegalArgumentException(&quot;La fecha 'hasta' no puede ser anterior a 'desde'&quot;);</span>
+        }
+<span class="fc" id="L71">        Specification&lt;Evento&gt; spec = (root, query, cb) -&gt; {</span>
+<span class="fc" id="L72">            List&lt;Predicate&gt; p = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L73">            String nombre = limpiar(f.nombre());</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            if (nombre != null) {</span>
+<span class="fc" id="L75">                p.add(cb.like(cb.lower(root.get(&quot;nombre&quot;)), &quot;%&quot; + escaparLike(nombre) + &quot;%&quot;, '\\'));</span>
+            }
+<span class="fc" id="L77">            agregarIgual(p, cb, root.get(&quot;videojuego&quot;), f.videojuego());</span>
+<span class="fc" id="L78">            agregarIgual(p, cb, root.get(&quot;tipo&quot;), f.tipo());</span>
+<span class="fc" id="L79">            agregarIgual(p, cb, root.get(&quot;pais&quot;), f.pais());</span>
+<span class="fc" id="L80">            agregarIgual(p, cb, root.get(&quot;ciudad&quot;), f.ciudad());</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">            if (f.modalidad() != null) {</span>
+<span class="fc" id="L82">                p.add(cb.equal(root.get(&quot;modalidad&quot;), f.modalidad()));</span>
+            }
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            if (f.desde() != null) {</span>
+<span class="fc" id="L85">                p.add(cb.greaterThanOrEqualTo(root.get(&quot;fechaHora&quot;), f.desde().atStartOfDay()));</span>
+            }
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (f.hasta() != null) {</span>
+<span class="fc" id="L88">                p.add(cb.lessThan(root.get(&quot;fechaHora&quot;), f.hasta().plusDays(1).atStartOfDay()));</span>
+            }
+<span class="fc" id="L90">            return cb.and(p.toArray(Predicate[]::new));</span>
+        };
+<span class="fc" id="L92">        return eventos.findAll(spec, Sort.by(&quot;fechaHora&quot;).ascending()).stream()</span>
+<span class="fc" id="L93">                .map(EventoResumenDto::desde).toList();</span>
+    }
+
+    public EventoDetalleDto detalle(Long id) {
+<span class="fc" id="L97">        return eventos.findById(id)</span>
+<span class="fc" id="L98">                .map(EventoDetalleDto::desde)</span>
+<span class="fc" id="L99">                .orElseThrow(() -&gt; new RecursoNoEncontradoException(&quot;Evento no encontrado&quot;));</span>
+    }
+
+    /**
+     * Publica un evento a nombre del usuario autenticado. El organizador se toma del token (no de la
+     * peticion) y se validan las reglas que dependen de la modalidad y de la fecha actual.
+     */
+    @Transactional
+    public EventoDetalleDto publicar(String username, EventoRequest req) {
+<span class="fc" id="L108">        var usuario = usuarios.findByUsernameIgnoreCase(username)</span>
+<span class="fc" id="L109">                .orElseThrow(() -&gt; new RecursoNoEncontradoException(&quot;Usuario no encontrado&quot;));</span>
+<span class="fc" id="L110">        LocalDateTime ahora = LocalDateTime.now(clock);</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        if (!req.fechaHora().isAfter(ahora)) {</span>
+<span class="fc" id="L112">            throw new ValidacionException(&quot;fechaHora&quot;, &quot;La fecha del evento debe ser futura&quot;);</span>
+        }
+<span class="fc" id="L114">        String ubicacion = recortar(req.ubicacion());</span>
+<span class="fc" id="L115">        String enlace = recortar(req.enlaceAcceso());</span>
+<span class="fc bfc" id="L116" title="All 4 branches covered.">        if (req.modalidad() == Modalidad.PRESENCIAL &amp;&amp; ubicacion == null) {</span>
+<span class="fc" id="L117">            throw new ValidacionException(&quot;ubicacion&quot;, &quot;La ubicación es obligatoria en eventos presenciales&quot;);</span>
+        }
+<span class="fc bfc" id="L119" title="All 4 branches covered.">        if (req.modalidad() == Modalidad.ONLINE &amp;&amp; enlace == null) {</span>
+<span class="fc" id="L120">            throw new ValidacionException(&quot;enlaceAcceso&quot;, &quot;El enlace es obligatorio en eventos online&quot;);</span>
+        }
+<span class="fc" id="L122">        Evento evento = new Evento(req.nombre().trim(), req.videojuego().trim(), req.tipo().trim(),</span>
+<span class="fc" id="L123">                req.modalidad(), req.pais().trim(), req.ciudad().trim(), req.fechaHora().withSecond(0).withNano(0),</span>
+<span class="fc" id="L124">                req.resumen().trim(), req.descripcion().trim(), usuario.getNombre(), req.requisitos().trim(),</span>
+<span class="fc" id="L125">                req.inscripcion().trim(), req.precio().trim())</span>
+<span class="fc" id="L126">                .ubicacion(ubicacion)</span>
+<span class="fc" id="L127">                .enlaceAcceso(enlace)</span>
+<span class="fc" id="L128">                .cupos(req.cupos())</span>
+<span class="fc" id="L129">                .publicadoEn(ahora)</span>
+<span class="fc" id="L130">                .publicadoPor(usuario);</span>
+<span class="fc" id="L131">        return EventoDetalleDto.desde(eventos.save(evento));</span>
+    }
+
+    private static String recortar(String valor) {
+<span class="fc bfc" id="L135" title="All 4 branches covered.">        return valor == null || valor.isBlank() ? null : valor.trim();</span>
+    }
+
+    public FiltrosDto filtros() {
+<span class="fc" id="L139">        return new FiltrosDto(eventos.videojuegos(), eventos.tipos(), eventos.paises(), eventos.ciudades(),</span>
+<span class="fc" id="L140">                Arrays.stream(Modalidad.values()).map(Enum::name).toList());</span>
+    }
+
+    private static void agregarIgual(List&lt;Predicate&gt; p, jakarta.persistence.criteria.CriteriaBuilder cb,
+                                     jakarta.persistence.criteria.Path&lt;String&gt; campo, String valor) {
+<span class="fc" id="L145">        String v = limpiar(valor);</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        if (v != null) {</span>
+<span class="fc" id="L147">            p.add(cb.equal(cb.lower(campo), v));</span>
+        }
+<span class="fc" id="L149">    }</span>
+
+    /** Normaliza el texto: recorta, limita el largo y pasa a minusculas. */
+    static String limpiar(String valor) {
+<span class="fc bfc" id="L153" title="All 4 branches covered.">        if (valor == null || valor.isBlank()) {</span>
+<span class="fc" id="L154">            return null;</span>
+        }
+<span class="fc" id="L156">        String v = valor.trim();</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        if (v.length() &gt; MAX_TEXTO) {</span>
+<span class="fc" id="L158">            v = v.substring(0, MAX_TEXTO);</span>
+        }
+<span class="fc" id="L160">        return v.toLowerCase(Locale.ROOT);</span>
+    }
+
+    /** Escapa los comodines de LIKE para que el usuario no pueda inyectarlos. */
+    static String escaparLike(String valor) {
+<span class="fc" id="L165">        return valor.replace(&quot;\\&quot;, &quot;\\\\&quot;).replace(&quot;%&quot;, &quot;\\%&quot;).replace(&quot;_&quot;, &quot;\\_&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -768,7 +768,10 @@ class ComunidadServiceTest {
         // Assert
         assertThat(iguales).isTrue();
         assertThat(a).hasSameHashCodeAs(b);
-        assertThat(a).isNotEqualTo(otrosBytes).isNotEqualTo(otroTipo).isNotEqualTo("no es una foto");
+        assertThat(a).isNotEqualTo(otrosBytes).isNotEqualTo(otroTipo);
+        // Se compara como Object: el objetivo es comprobar que equals rechaza un objeto de otra clase.
+        Object otraClase = "no es una foto";
+        assertThat((Object) a).isNotEqualTo(otraClase);
         assertThat(a.equals(null)).isFalse();
     }
 

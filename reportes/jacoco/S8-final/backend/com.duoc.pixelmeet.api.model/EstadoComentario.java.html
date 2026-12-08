@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EstadoComentario.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.model</a> &gt; <span class="el_source">EstadoComentario.java</span></div><h1>EstadoComentario.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.model;
+
+/**
+ * Estado de moderacion de un comentario.
+ * &lt;ul&gt;
+ *   &lt;li&gt;PUBLICADO: visible para todos.&lt;/li&gt;
+ *   &lt;li&gt;EN_REVISION: oculto hasta que un ADMIN lo revise; solo su autor lo ve, marcado &quot;en revision&quot;.
+ *       Llega aqui si el filtro automatico detecta lenguaje ofensivo o ilegal, o si acumula reportes.&lt;/li&gt;
+ *   &lt;li&gt;RECHAZADO: un ADMIN lo rechazo; no se muestra a nadie.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+<span class="fc" id="L12">public enum EstadoComentario {</span>
+<span class="fc" id="L13">    PUBLICADO,</span>
+<span class="fc" id="L14">    EN_REVISION,</span>
+<span class="fc" id="L15">    RECHAZADO</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

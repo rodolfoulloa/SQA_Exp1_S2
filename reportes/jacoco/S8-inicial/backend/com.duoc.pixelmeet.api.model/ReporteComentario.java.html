@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReporteComentario.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.model</a> &gt; <span class="el_source">ReporteComentario.java</span></div><h1>ReporteComentario.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+
+import java.time.LocalDateTime;
+
+/** Reporte de un usuario sobre un comentario. Cada usuario puede reportar un comentario una sola vez. */
+@Entity
+@Table(name = &quot;reportes_comentario&quot;,
+        uniqueConstraints = @UniqueConstraint(name = &quot;uk_reporte_comentario_usuario&quot;,
+                columnNames = {&quot;comentario_id&quot;, &quot;usuario_id&quot;}))
+public class ReporteComentario {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;comentario_id&quot;)
+    private Comentario comentario;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;usuario_id&quot;)
+    private Usuario usuario;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private MotivoReporte motivo;
+
+    @Column(nullable = false)
+    private LocalDateTime creadoEn;
+
+<span class="fc" id="L44">    protected ReporteComentario() {</span>
+<span class="fc" id="L45">    }</span>
+
+<span class="fc" id="L47">    public ReporteComentario(Comentario comentario, Usuario usuario, MotivoReporte motivo, LocalDateTime creadoEn) {</span>
+<span class="fc" id="L48">        this.comentario = comentario;</span>
+<span class="fc" id="L49">        this.usuario = usuario;</span>
+<span class="fc" id="L50">        this.motivo = motivo;</span>
+<span class="fc" id="L51">        this.creadoEn = creadoEn;</span>
+<span class="fc" id="L52">    }</span>
+
+<span class="fc" id="L54">    public Long getId() { return id; }</span>
+<span class="fc" id="L55">    public Comentario getComentario() { return comentario; }</span>
+<span class="fc" id="L56">    public Usuario getUsuario() { return usuario; }</span>
+<span class="fc" id="L57">    public MotivoReporte getMotivo() { return motivo; }</span>
+<span class="fc" id="L58">    public LocalDateTime getCreadoEn() { return creadoEn; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

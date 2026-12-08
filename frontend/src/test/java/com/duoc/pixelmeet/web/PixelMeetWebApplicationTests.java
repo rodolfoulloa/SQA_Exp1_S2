@@ -4,6 +4,9 @@ import com.duoc.pixelmeet.web.client.PixelMeetApiClient;
 import com.duoc.pixelmeet.web.controller.HomeController;
 import com.duoc.pixelmeet.web.security.ApiAuthenticationProvider;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+import org.springframework.boot.SpringApplication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -34,5 +37,20 @@ class PixelMeetWebApplicationTests {
         assertThat(contexto.getBean(HomeController.class)).isNotNull();
         assertThat(contexto.getBean(ApiAuthenticationProvider.class)).isNotNull();
         assertThat(contexto.getBean(SecurityFilterChain.class)).isNotNull();
+    }
+
+    @Test
+    void mainDelegaEnSpringApplicationConLosArgumentos() {
+        // Arrange
+        String[] args = {"--server.port=0"};
+        try (MockedStatic<SpringApplication> spring = Mockito.mockStatic(SpringApplication.class)) {
+
+            // Act
+            PixelMeetWebApplication.main(args);
+
+            // Assert
+            spring.verify(() -> SpringApplication.run(PixelMeetWebApplication.class, args));
+            spring.verifyNoMoreInteractions();
+        }
     }
 }

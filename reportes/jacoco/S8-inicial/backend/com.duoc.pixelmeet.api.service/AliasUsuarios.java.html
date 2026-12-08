@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AliasUsuarios.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.service</a> &gt; <span class="el_source">AliasUsuarios.java</span></div><h1>AliasUsuarios.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.service;
+
+import com.duoc.pixelmeet.api.repository.UsuarioRepository;
+import org.springframework.stereotype.Component;
+
+/** Genera un alias (nombre de usuario visible) unico a partir del correo. */
+@Component
+public class AliasUsuarios {
+
+    private final UsuarioRepository usuarios;
+
+<span class="fc" id="L12">    public AliasUsuarios(UsuarioRepository usuarios) {</span>
+<span class="fc" id="L13">        this.usuarios = usuarios;</span>
+<span class="fc" id="L14">    }</span>
+
+    /** &quot;ana.perez@correo.cl&quot; -&gt; &quot;ana_perez&quot; (o &quot;ana_perez_1&quot; si ya existe). */
+    public String disponible(String correo) {
+<span class="fc" id="L18">        int arroba = correo.indexOf('@');</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">        String base = (arroba &gt; 0 ? correo.substring(0, arroba) : correo).replaceAll(&quot;[^A-Za-z0-9_]&quot;, &quot;_&quot;);</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        if (base.length() &lt; 3) {</span>
+<span class="fc" id="L21">            base = (base + &quot;___&quot;).substring(0, 3);</span>
+        }
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        base = base.length() &gt; 16 ? base.substring(0, 16) : base;</span>
+<span class="fc" id="L24">        String alias = base;</span>
+<span class="fc" id="L25">        int n = 1;</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        while (usuarios.existsByNombreUsuarioIgnoreCase(alias)) {</span>
+<span class="fc" id="L27">            alias = base + &quot;_&quot; + n++;</span>
+        }
+<span class="fc" id="L29">        return alias;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

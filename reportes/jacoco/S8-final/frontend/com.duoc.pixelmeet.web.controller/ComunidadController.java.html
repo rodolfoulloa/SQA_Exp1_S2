@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComunidadController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.controller</a> &gt; <span class="el_source">ComunidadController.java</span></div><h1>ComunidadController.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.controller;
+
+import com.duoc.pixelmeet.web.client.ApiDtos.Comentario;
+import com.duoc.pixelmeet.web.client.ApiDtos.Foto;
+import com.duoc.pixelmeet.web.client.ApiDtos.ReporteResultado;
+import com.duoc.pixelmeet.web.client.ApiException;
+import com.duoc.pixelmeet.web.client.PixelMeetApiClient;
+import com.duoc.pixelmeet.web.form.Catalogos;
+import com.duoc.pixelmeet.web.security.SesionUsuario;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * [Privadas] Acciones de comunidad sobre un evento: fotos y videos, comentarios, valoracion y compartir.
+ * Todos los formularios llevan token CSRF y usan Post/Redirect/Get; la API valida y decide los permisos.
+ */
+@Controller
+@RequestMapping(&quot;/eventos/{id}&quot;)
+public class ComunidadController {
+
+<span class="fc" id="L37">    private static final Set&lt;String&gt; IMAGENES = Set.of(&quot;image/jpeg&quot;, &quot;image/png&quot;);</span>
+
+    private final PixelMeetApiClient api;
+    private final String urlPublica;
+
+<span class="fc" id="L42">    public ComunidadController(PixelMeetApiClient api, @Value(&quot;${app.public-url:}&quot;) String urlPublica) {</span>
+<span class="fc" id="L43">        this.api = api;</span>
+<span class="fc" id="L44">        this.urlPublica = urlPublica;</span>
+<span class="fc" id="L45">    }</span>
+
+    @PostMapping(&quot;/fotos&quot;)
+    public String subirFoto(@PathVariable long id, @RequestParam(value = &quot;archivo&quot;, required = false) MultipartFile archivo,
+                            RedirectAttributes redirect) {
+<span class="fc bfc" id="L50" title="All 4 branches covered.">        if (archivo == null || archivo.isEmpty()) {</span>
+<span class="fc" id="L51">            return error(id, redirect, &quot;Selecciona una imagen JPG o PNG&quot;, &quot;galeria&quot;);</span>
+        }
+        try {
+<span class="fc" id="L54">            api.subirFoto(id, archivo.getBytes(), archivo.getOriginalFilename(), SesionUsuario.token());</span>
+<span class="fc" id="L55">            return ok(id, redirect, &quot;Foto agregada al evento&quot;, &quot;galeria&quot;);</span>
+<span class="fc" id="L56">        } catch (IOException ex) {</span>
+<span class="fc" id="L57">            return error(id, redirect, &quot;No se pudo leer la imagen&quot;, &quot;galeria&quot;);</span>
+<span class="fc" id="L58">        } catch (ApiException ex) {</span>
+<span class="fc" id="L59">            return errorApi(id, redirect, ex, &quot;galeria&quot;);</span>
+        }
+    }
+
+    @PostMapping(&quot;/videos&quot;)
+    public String agregarVideo(@PathVariable long id, @RequestParam(defaultValue = &quot;&quot;) String url,
+                               RedirectAttributes redirect) {
+        try {
+<span class="fc" id="L67">            api.agregarVideo(id, url, SesionUsuario.token());</span>
+<span class="fc" id="L68">            return ok(id, redirect, &quot;Video agregado al evento&quot;, &quot;galeria&quot;);</span>
+<span class="fc" id="L69">        } catch (ApiException ex) {</span>
+<span class="fc" id="L70">            return errorApi(id, redirect, ex, &quot;galeria&quot;);</span>
+        }
+    }
+
+    @PostMapping(&quot;/media/{mediaId}/eliminar&quot;)
+    public String eliminarMedia(@PathVariable long id, @PathVariable long mediaId, RedirectAttributes redirect) {
+        try {
+<span class="fc" id="L77">            api.eliminarMedia(id, mediaId, SesionUsuario.token());</span>
+<span class="fc" id="L78">            return ok(id, redirect, &quot;Contenido eliminado&quot;, &quot;galeria&quot;);</span>
+<span class="fc" id="L79">        } catch (ApiException ex) {</span>
+<span class="fc" id="L80">            return errorApi(id, redirect, ex, &quot;galeria&quot;);</span>
+        }
+    }
+
+    /** Entrega la foto pedida a la API con el JWT de la sesion. Solo tipos de imagen conocidos. */
+    @GetMapping(&quot;/media/{mediaId}&quot;)
+    public ResponseEntity&lt;byte[]&gt; foto(@PathVariable long id, @PathVariable long mediaId) {
+<span class="fc" id="L87">        Foto foto = api.foto(id, mediaId, SesionUsuario.token());</span>
+<span class="fc bfc" id="L88" title="All 4 branches covered.">        if (foto.contentType() == null || !IMAGENES.contains(foto.contentType())) {</span>
+<span class="fc" id="L89">            return ResponseEntity.notFound().build();</span>
+        }
+<span class="fc" id="L91">        return ResponseEntity.ok()</span>
+<span class="fc" id="L92">                .contentType(MediaType.parseMediaType(foto.contentType()))</span>
+<span class="fc" id="L93">                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())</span>
+<span class="fc" id="L94">                .body(foto.datos());</span>
+    }
+
+    @PostMapping(&quot;/comentarios&quot;)
+    public String comentar(@PathVariable long id, @RequestParam(defaultValue = &quot;&quot;) String texto,
+                           RedirectAttributes redirect) {
+        try {
+<span class="fc" id="L101">            Comentario c = api.comentar(id, texto, SesionUsuario.token());</span>
+<span class="fc bfc" id="L102" title="All 4 branches covered.">            if (c != null &amp;&amp; c.enRevision()) {</span>
+<span class="fc" id="L103">                return ok(id, redirect, &quot;Tu comentario quedó en revisión: podría contener lenguaje ofensivo o &quot;</span>
+                        + &quot;contenido ilegal. Un administrador lo revisará antes de publicarlo.&quot;, &quot;comentarios&quot;);
+            }
+<span class="fc" id="L106">            return ok(id, redirect, &quot;Comentario publicado&quot;, &quot;comentarios&quot;);</span>
+<span class="fc" id="L107">        } catch (ApiException ex) {</span>
+<span class="fc" id="L108">            redirect.addFlashAttribute(&quot;textoComentario&quot;, texto);</span>
+<span class="fc" id="L109">            return errorApi(id, redirect, ex, &quot;comentarios&quot;);</span>
+        }
+    }
+
+    @PostMapping(&quot;/comentarios/{comentarioId}/reportar&quot;)
+    public String reportarComentario(@PathVariable long id, @PathVariable long comentarioId,
+                                     @RequestParam(defaultValue = &quot;&quot;) String motivo, RedirectAttributes redirect) {
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (!Catalogos.MOTIVOS_REPORTE.containsKey(motivo)) {</span>
+<span class="fc" id="L117">            return error(id, redirect, &quot;Selecciona un motivo válido para el reporte&quot;, &quot;comentarios&quot;);</span>
+        }
+        try {
+<span class="fc" id="L120">            ReporteResultado r = api.reportarComentario(id, comentarioId, motivo, SesionUsuario.token());</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">            return ok(id, redirect, r.enRevision()</span>
+<span class="fc" id="L122">                    ? &quot;Gracias por tu reporte. El comentario quedó oculto hasta que un administrador lo revise.&quot;</span>
+<span class="fc" id="L123">                    : &quot;Gracias por tu reporte. Un administrador lo revisará si recibe más reportes.&quot;, &quot;comentarios&quot;);</span>
+<span class="fc" id="L124">        } catch (ApiException ex) {</span>
+<span class="fc" id="L125">            return errorApi(id, redirect, ex, &quot;comentarios&quot;);</span>
+        }
+    }
+
+    @PostMapping(&quot;/comentarios/{comentarioId}/eliminar&quot;)
+    public String eliminarComentario(@PathVariable long id, @PathVariable long comentarioId,
+                                     RedirectAttributes redirect) {
+        try {
+<span class="fc" id="L133">            api.eliminarComentario(id, comentarioId, SesionUsuario.token());</span>
+<span class="fc" id="L134">            return ok(id, redirect, &quot;Comentario eliminado&quot;, &quot;comentarios&quot;);</span>
+<span class="fc" id="L135">        } catch (ApiException ex) {</span>
+<span class="fc" id="L136">            return errorApi(id, redirect, ex, &quot;comentarios&quot;);</span>
+        }
+    }
+
+    @PostMapping(&quot;/valoracion&quot;)
+    public String valorar(@PathVariable long id, @RequestParam(required = false) Integer estrellas,
+                          RedirectAttributes redirect) {
+        try {
+<span class="fc" id="L144">            api.valorar(id, estrellas, SesionUsuario.token());</span>
+<span class="fc" id="L145">            return ok(id, redirect, &quot;¡Gracias por tu valoración!&quot;, &quot;valoracion&quot;);</span>
+<span class="fc" id="L146">        } catch (ApiException ex) {</span>
+<span class="fc" id="L147">            return errorApi(id, redirect, ex, &quot;valoracion&quot;);</span>
+        }
+    }
+
+    /**
+     * Compartir en el sitio (muro del inicio) o en una red social. Para redes, se registra en la API y se
+     * redirige al sitio de la red con un enlace armado desde una lista blanca (sin redireccion abierta).
+     */
+    @PostMapping(&quot;/compartir&quot;)
+    public String compartir(@PathVariable long id, @RequestParam(defaultValue = &quot;SITIO&quot;) String canal,
+                            @RequestParam(required = false) String mensaje, RedirectAttributes redirect) {
+<span class="fc" id="L158">        boolean sitio = &quot;SITIO&quot;.equals(canal);</span>
+<span class="fc bfc" id="L159" title="All 4 branches covered.">        if (!sitio &amp;&amp; !RedesSociales.CANALES.containsKey(canal)) {</span>
+<span class="fc" id="L160">            return error(id, redirect, &quot;Canal para compartir no permitido&quot;, &quot;compartir&quot;);</span>
+        }
+        try {
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            api.compartir(id, canal, sitio ? mensaje : null, SesionUsuario.token());</span>
+<span class="fc" id="L164">        } catch (ApiException ex) {</span>
+<span class="fc" id="L165">            return errorApi(id, redirect, ex, &quot;compartir&quot;);</span>
+<span class="fc" id="L166">        }</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        if (sitio) {</span>
+<span class="fc" id="L168">            return ok(id, redirect, &quot;Evento compartido en el muro de PixelMeet&quot;, &quot;compartir&quot;);</span>
+        }
+<span class="fc" id="L170">        String nombre = api.detalle(id, SesionUsuario.token()).nombre();</span>
+<span class="fc" id="L171">        return &quot;redirect:&quot; + RedesSociales.enlace(canal, urlEvento(id), &quot;Mira este evento en PixelMeet: &quot; + nombre);</span>
+    }
+
+    private String urlEvento(long id) {
+<span class="fc bfc" id="L175" title="All 4 branches covered.">        String base = urlPublica == null || urlPublica.isBlank()</span>
+<span class="fc" id="L176">                ? ServletUriComponentsBuilder.fromCurrentContextPath().toUriString()</span>
+<span class="fc" id="L177">                : sinBarraFinal(urlPublica.strip());</span>
+<span class="fc" id="L178">        return base + &quot;/eventos/&quot; + id;</span>
+    }
+
+    /** Quita las &quot;/&quot; finales sin expresion regular (evita backtracking, java:S8786). */
+    static String sinBarraFinal(String url) {
+<span class="fc" id="L183">        int fin = url.length();</span>
+<span class="fc bfc" id="L184" title="All 4 branches covered.">        while (fin &gt; 0 &amp;&amp; url.charAt(fin - 1) == '/') {</span>
+<span class="fc" id="L185">            fin--;</span>
+        }
+<span class="fc" id="L187">        return url.substring(0, fin);</span>
+    }
+
+    private static String ok(long id, RedirectAttributes redirect, String mensaje, String ancla) {
+<span class="fc" id="L191">        redirect.addFlashAttribute(&quot;mensaje&quot;, mensaje);</span>
+<span class="fc" id="L192">        return &quot;redirect:/eventos/&quot; + id + &quot;#&quot; + ancla;</span>
+    }
+
+    private static String error(long id, RedirectAttributes redirect, String mensaje, String ancla) {
+<span class="fc" id="L196">        redirect.addFlashAttribute(&quot;error&quot;, mensaje);</span>
+<span class="fc" id="L197">        return &quot;redirect:/eventos/&quot; + id + &quot;#&quot; + ancla;</span>
+    }
+
+    /** Errores de validacion o permisos se muestran en la pagina del evento; los demas van al manejador global. */
+    private static String errorApi(long id, RedirectAttributes redirect, ApiException ex, String ancla) {
+<span class="fc bfc" id="L202" title="All 3 branches covered.">        switch (ex.getTipo()) {</span>
+            case VALIDACION -&gt; {
+<span class="fc" id="L204">                Map&lt;String, String&gt; campos = ex.getCampos();</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">                String detalle = campos.isEmpty() ? ex.getMessage()</span>
+<span class="fc" id="L206">                        : String.join(&quot; · &quot;, campos.values());</span>
+<span class="fc" id="L207">                return error(id, redirect, detalle, ancla);</span>
+            }
+            case PROHIBIDO -&gt; {
+<span class="fc" id="L210">                return error(id, redirect, &quot;No tienes permisos para esta acción&quot;, ancla);</span>
+            }
+<span class="fc" id="L212">            default -&gt; throw ex;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

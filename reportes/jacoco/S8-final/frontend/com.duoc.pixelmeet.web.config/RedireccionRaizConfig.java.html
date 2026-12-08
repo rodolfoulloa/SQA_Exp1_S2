@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RedireccionRaizConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.config</a> &gt; <span class="el_source">RedireccionRaizConfig.java</span></div><h1>RedireccionRaizConfig.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.config;
+
+import jakarta.servlet.ServletException;
+import org.apache.catalina.connector.Request;
+import org.apache.catalina.connector.Response;
+import org.apache.catalina.valves.ValveBase;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.io.IOException;
+
+/**
+ * La pauta exige que el sitio se publique en http://[IP]/eventos, por eso la aplicacion vive bajo ese
+ * context path. Para que la raiz no quede en 404, cualquier peticion fuera de /eventos se redirige
+ * a la misma ruta dentro del sitio: &quot;/&quot; -&gt; &quot;/eventos/&quot;, &quot;/home?x=1&quot; -&gt; &quot;/eventos/home?x=1&quot;.
+ * &lt;p&gt;
+ * Se implementa como Valve de Tomcat porque esas peticiones no llegan a la aplicacion (estan fuera
+ * de su context path). La redireccion es relativa, asi conserva el esquema (http o https).
+ * &lt;p&gt;
+ * Ademas, el enunciado de la actividad nombra la ruta /recetas (texto heredado de otra plantilla del
+ * curso). Para que esa URL tambien funcione, /recetas se trata como alias del sitio:
+ * &quot;/recetas/&quot; -&gt; &quot;/eventos/&quot;, &quot;/recetas/login&quot; -&gt; &quot;/eventos/login&quot;.
+ */
+@Configuration
+<span class="fc" id="L28">public class RedireccionRaizConfig {</span>
+
+    @Bean
+    public WebServerFactoryCustomizer&lt;TomcatServletWebServerFactory&gt; redireccionRaiz(
+            @Value(&quot;${server.servlet.context-path:}&quot;) String contextPath) {
+<span class="fc" id="L33">        return factory -&gt; {</span>
+<span class="fc bfc" id="L34" title="All 6 branches covered.">            if (contextPath != null &amp;&amp; !contextPath.isBlank() &amp;&amp; !&quot;/&quot;.equals(contextPath)) {</span>
+<span class="fc" id="L35">                factory.addEngineValves(new RedireccionValve(contextPath));</span>
+            }
+<span class="fc" id="L37">        };</span>
+    }
+
+    /** Ruta alternativa que se acepta como alias del sitio. */
+    static final String ALIAS = &quot;/recetas&quot;;
+
+    static final class RedireccionValve extends ValveBase {
+
+        private final String contextPath;
+
+        RedireccionValve(String contextPath) {
+<span class="fc" id="L48">            super(true);</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            this.contextPath = contextPath.endsWith(&quot;/&quot;)</span>
+<span class="fc" id="L50">                    ? contextPath.substring(0, contextPath.length() - 1) : contextPath;</span>
+<span class="fc" id="L51">        }</span>
+
+        @Override
+        public void invoke(Request request, Response response) throws IOException, ServletException {
+<span class="fc" id="L55">            String uri = request.getDecodedRequestURI();</span>
+<span class="fc bfc" id="L56" title="All 6 branches covered.">            if (uri == null || uri.equals(contextPath) || uri.startsWith(contextPath + &quot;/&quot;)) {</span>
+<span class="fc" id="L57">                getNext().invoke(request, response);</span>
+<span class="fc" id="L58">                return;</span>
+            }
+            // Se usa la URI original (codificada) para no alterar caracteres especiales.
+<span class="fc" id="L61">            String ruta = request.getRequestURI();</span>
+<span class="fc bfc" id="L62" title="All 4 branches covered.">            if (ruta.equals(ALIAS) || ruta.startsWith(ALIAS + &quot;/&quot;)) {</span>
+<span class="fc" id="L63">                ruta = ruta.substring(ALIAS.length());</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">                if (ruta.isEmpty()) {</span>
+<span class="fc" id="L65">                    ruta = &quot;/&quot;;</span>
+                }
+            }
+<span class="fc" id="L68">            String destino = contextPath + ruta;</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (destino.startsWith(contextPath + &quot;//&quot;)) {</span>
+                // Evita redirecciones abiertas del tipo &quot;//otro-sitio.com&quot;.
+<span class="fc" id="L71">                destino = contextPath + &quot;/&quot;;</span>
+            }
+<span class="fc" id="L73">            String query = request.getQueryString();</span>
+<span class="fc bfc" id="L74" title="All 4 branches covered.">            if (query != null &amp;&amp; !query.isEmpty()) {</span>
+<span class="fc" id="L75">                destino += &quot;?&quot; + query;</span>
+            }
+<span class="fc" id="L77">            response.setStatus(302);</span>
+<span class="fc" id="L78">            response.setHeader(&quot;Location&quot;, destino);</span>
+<span class="fc" id="L79">            response.setContentLength(0);</span>
+<span class="fc" id="L80">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

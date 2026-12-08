@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UsuarioAdminForm.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.form</a> &gt; <span class="el_source">UsuarioAdminForm.java</span></div><h1>UsuarioAdminForm.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.form;
+
+import com.duoc.pixelmeet.web.client.ApiDtos.Usuario;
+import com.duoc.pixelmeet.web.client.ApiDtos.UsuarioAdminRequest;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/**
+ * [Solo ADMIN] Formulario para crear o editar una cuenta. La API vuelve a validar todo.
+ * La contrasena es opcional al editar: si queda vacia se conserva la actual.
+ */
+<span class="fc" id="L14">public class UsuarioAdminForm {</span>
+
+    @NotBlank(message = &quot;El nombre es obligatorio&quot;)
+    @Size(min = 2, max = 60, message = &quot;El nombre debe tener entre 2 y 60 caracteres&quot;)
+    @Pattern(regexp = &quot;^[\\p{L} .'-]*$&quot;, message = &quot;El nombre solo puede tener letras y espacios&quot;)
+    private String nombre;
+
+    @NotBlank(message = &quot;El correo es obligatorio&quot;)
+    @Email(message = &quot;Ingresa un correo válido&quot;)
+    @Size(max = 100, message = &quot;El correo no puede superar 100 caracteres&quot;)
+    private String correo;
+
+<span class="fc" id="L26">    @Pattern(regexp = &quot;^$|^(?=.*[A-Za-z])(?=.*\\d).{8,64}$&quot;,</span>
+             message = &quot;La contraseña debe tener entre 8 y 64 caracteres, con letras y números&quot;)
+    private String password = &quot;&quot;;
+
+<span class="fc" id="L30">    private String confirmarPassword = &quot;&quot;;</span>
+
+    private boolean admin;
+
+<span class="fc" id="L34">    private boolean activo = true;</span>
+
+    public static UsuarioAdminForm desde(Usuario u) {
+<span class="fc" id="L37">        UsuarioAdminForm f = new UsuarioAdminForm();</span>
+<span class="fc" id="L38">        f.nombre = u.nombre();</span>
+<span class="fc" id="L39">        f.correo = u.email();</span>
+<span class="fc bfc" id="L40" title="All 4 branches covered.">        f.admin = u.roles() != null &amp;&amp; u.roles().contains(&quot;ADMIN&quot;);</span>
+<span class="fc" id="L41">        f.activo = u.activo();</span>
+<span class="fc" id="L42">        return f;</span>
+    }
+
+    public UsuarioAdminRequest aRequest() {
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        return new UsuarioAdminRequest(nombre, correo, password == null ? &quot;&quot; : password, admin, activo);</span>
+    }
+
+    /** true si se escribio una contrasena y su confirmacion no coincide. */
+    public boolean confirmacionNoCoincide() {
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        String p = password == null ? &quot;&quot; : password;</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        String c = confirmarPassword == null ? &quot;&quot; : confirmarPassword;</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        return !p.equals(c);</span>
+    }
+
+<span class="fc" id="L56">    public String getNombre() { return nombre; }</span>
+<span class="fc" id="L57">    public void setNombre(String nombre) { this.nombre = nombre; }</span>
+
+<span class="fc" id="L59">    public String getCorreo() { return correo; }</span>
+<span class="fc" id="L60">    public void setCorreo(String correo) { this.correo = correo; }</span>
+
+<span class="fc" id="L62">    public String getPassword() { return password; }</span>
+<span class="fc" id="L63">    public void setPassword(String password) { this.password = password; }</span>
+
+<span class="fc" id="L65">    public String getConfirmarPassword() { return confirmarPassword; }</span>
+<span class="fc" id="L66">    public void setConfirmarPassword(String confirmarPassword) { this.confirmarPassword = confirmarPassword; }</span>
+
+<span class="fc" id="L68">    public boolean isAdmin() { return admin; }</span>
+<span class="fc" id="L69">    public void setAdmin(boolean admin) { this.admin = admin; }</span>
+
+<span class="fc" id="L71">    public boolean isActivo() { return activo; }</span>
+<span class="fc" id="L72">    public void setActivo(boolean activo) { this.activo = activo; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

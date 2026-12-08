@@ -1,0 +1,81 @@
+{
+  "proyecto": "pixelmeet-api",
+  "qualityGate": "ERROR",
+  "medidas": {
+    "coverage": "99.0",
+    "alert_status": "ERROR",
+    "bugs": "1",
+    "reliability_rating": "4.0",
+    "code_smells": "0",
+    "duplicated_lines_density": "0.0",
+    "security_rating": "1.0",
+    "ncloc": "3344",
+    "vulnerabilities": "0",
+    "security_hotspots": "0",
+    "security_review_rating": "1.0",
+    "sqale_rating": "1.0"
+  },
+  "issues": [
+    {
+      "key": "b0054ca7-4a02-485e-9976-a82ff2822a36",
+      "rule": "java:S5845",
+      "severity": "CRITICAL",
+      "component": "pixelmeet-api:src/test/java/com/duoc/pixelmeet/api/service/ComunidadServiceTest.java",
+      "project": "pixelmeet-api",
+      "line": 771,
+      "hash": "2d143e60e58e0411a45cf629b7fae0e9",
+      "textRange": {
+        "startLine": 771,
+        "endLine": 771,
+        "startOffset": 83,
+        "endOffset": 99
+      },
+      "flows": [
+        {
+          "locations": [
+            {
+              "component": "pixelmeet-api:src/test/java/com/duoc/pixelmeet/api/service/ComunidadServiceTest.java",
+              "textRange": {
+                "startLine": 771,
+                "endLine": 771,
+                "startOffset": 19,
+                "endOffset": 20
+              },
+              "msg": "Actual",
+              "msgFormattings": []
+            }
+          ]
+        }
+      ],
+      "status": "OPEN",
+      "message": "Change the assertion arguments to not compare dissimilar types.",
+      "effort": "5min",
+      "debt": "5min",
+      "author": "rodolfou@gmail.com",
+      "tags": [
+        "tests"
+      ],
+      "creationDate": "2026-11-29T22:07:47+0000",
+      "updateDate": "2026-12-08T19:52:14+0000",
+      "type": "BUG",
+      "scope": "TEST",
+      "quickFixAvailable": false,
+      "messageFormattings": [],
+      "codeVariants": [],
+      "cleanCodeAttribute": "LOGICAL",
+      "cleanCodeAttributeCategory": "INTENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "issueStatus": "OPEN",
+      "prioritizedRule": false,
+      "fromSonarQubeUpdate": false,
+      "internalTags": [],
+      "linkedTicketStatus": "NOT_LINKED"
+    }
+  ],
+  "hotspots": []
+}

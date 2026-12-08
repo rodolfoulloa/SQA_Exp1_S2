@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BusquedaForm.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.client</a> &gt; <span class="el_source">BusquedaForm.java</span></div><h1>BusquedaForm.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.client;
+
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
+
+/** Filtros del formulario de busqueda de eventos. */
+<span class="fc" id="L8">public class BusquedaForm {</span>
+
+    private String nombre;
+    private String videojuego;
+    private String tipo;
+    private String pais;
+    private String ciudad;
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate desde;
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate hasta;
+    private String modalidad;
+
+<span class="fc" id="L21">    public String getNombre() { return nombre; }</span>
+<span class="fc" id="L22">    public void setNombre(String nombre) { this.nombre = recortar(nombre, 60); }</span>
+<span class="fc" id="L23">    public String getVideojuego() { return videojuego; }</span>
+<span class="fc" id="L24">    public void setVideojuego(String videojuego) { this.videojuego = recortar(videojuego, 60); }</span>
+<span class="fc" id="L25">    public String getTipo() { return tipo; }</span>
+<span class="fc" id="L26">    public void setTipo(String tipo) { this.tipo = recortar(tipo, 40); }</span>
+<span class="fc" id="L27">    public String getPais() { return pais; }</span>
+<span class="fc" id="L28">    public void setPais(String pais) { this.pais = recortar(pais, 60); }</span>
+<span class="fc" id="L29">    public String getCiudad() { return ciudad; }</span>
+<span class="fc" id="L30">    public void setCiudad(String ciudad) { this.ciudad = recortar(ciudad, 60); }</span>
+<span class="fc" id="L31">    public LocalDate getDesde() { return desde; }</span>
+<span class="fc" id="L32">    public void setDesde(LocalDate desde) { this.desde = desde; }</span>
+<span class="fc" id="L33">    public LocalDate getHasta() { return hasta; }</span>
+<span class="fc" id="L34">    public void setHasta(LocalDate hasta) { this.hasta = hasta; }</span>
+<span class="fc" id="L35">    public String getModalidad() { return modalidad; }</span>
+
+    /** Solo se aceptan los valores conocidos; cualquier otro se ignora. */
+    public void setModalidad(String modalidad) {
+<span class="fc bfc" id="L39" title="All 4 branches covered.">        this.modalidad = &quot;PRESENCIAL&quot;.equals(modalidad) || &quot;ONLINE&quot;.equals(modalidad) ? modalidad : null;</span>
+<span class="fc" id="L40">    }</span>
+
+    private static String recortar(String valor, int max) {
+<span class="fc bfc" id="L43" title="All 4 branches covered.">        if (valor == null || valor.isBlank()) {</span>
+<span class="fc" id="L44">            return null;</span>
+        }
+<span class="fc" id="L46">        String v = valor.trim();</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        return v.length() &gt; max ? v.substring(0, max) : v;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -82,4 +82,45 @@ class RegistroFormTest {
         assertThat(errores).extracting(v -> v.getPropertyPath().toString())
                 .contains("nombre", "correo", "password", "confirmarPassword");
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"A", "Camila99", "Camila_Rojas", "<b>Camila</b>"})
+    void nombreSigueLasMismasReglasQueLaApi(String nombre) {
+        // Arrange
+        RegistroForm f = valido();
+        f.setNombre(nombre);
+
+        // Act
+        Set<ConstraintViolation<RegistroForm>> errores = validador.validate(f);
+
+        // Assert
+        assertThat(errores).extracting(v -> v.getPropertyPath().toString()).containsOnly("nombre");
+    }
+
+    @Test
+    void confirmacionVaciaEsObligatoriaSoloEnElRegistro() {
+        // Arrange
+        RegistroForm f = valido();
+        f.setConfirmarPassword("");
+
+        // Act
+        Set<ConstraintViolation<RegistroForm>> errores = validador.validate(f);
+
+        // Assert
+        assertThat(errores).extracting(ConstraintViolation::getMessage).containsExactly("Confirma tu contraseña");
+        assertThat(f.confirmacionNoCoincide()).isTrue();
+    }
+
+    @Test
+    void esUnaCuentaFormConContrasenaPropia() {
+        // Arrange
+        RegistroForm f = valido();
+
+        // Act
+        CuentaForm cuenta = f;
+
+        // Assert
+        assertThat(cuenta.getPassword()).isEqualTo("Clave1234");
+        assertThat(cuenta.confirmacionNoCoincide()).isFalse();
+    }
 }

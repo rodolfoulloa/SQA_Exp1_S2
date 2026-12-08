@@ -39,7 +39,7 @@ public class AuthController {
     @PostMapping("/registro")
     public String registrar(@Valid @ModelAttribute("registroForm") RegistroForm form, BindingResult result,
                             Model model) {
-        if (form.getPassword() != null && !form.getPassword().equals(form.getConfirmarPassword())) {
+        if (form.confirmacionNoCoincide()) {
             result.rejectValue("confirmarPassword", "noCoincide", "Las contraseñas no coinciden");
         }
         if (result.hasErrors()) {

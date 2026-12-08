@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComunidadDtos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.dto</a> &gt; <span class="el_source">ComunidadDtos.java</span></div><h1>ComunidadDtos.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.dto;
+
+import com.duoc.pixelmeet.api.model.CanalCompartir;
+import com.duoc.pixelmeet.api.model.MotivoReporte;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** Peticiones y respuestas de las funcionalidades de comunidad: media, comentarios, valoraciones y compartir. */
+public final class ComunidadDtos {
+
+    private ComunidadDtos() {
+    }
+
+    // ---------------- Peticiones ----------------
+
+<span class="fc" id="L22">    public record VideoRequest(</span>
+            @NotBlank(message = &quot;El enlace es obligatorio&quot;)
+            @Size(max = 300, message = &quot;El enlace no puede superar 300 caracteres&quot;)
+            String url) {
+    }
+
+<span class="fc" id="L28">    public record ComentarioRequest(</span>
+            @NotBlank(message = &quot;El comentario no puede estar vacío&quot;)
+            @Size(max = 500, message = &quot;El comentario no puede superar 500 caracteres&quot;)
+            String texto) {
+    }
+
+<span class="fc" id="L34">    public record ValoracionRequest(</span>
+            @NotNull(message = &quot;Selecciona una valoración&quot;)
+            @Min(value = 1, message = &quot;La valoración mínima es 1 estrella&quot;)
+            @Max(value = 5, message = &quot;La valoración máxima es 5 estrellas&quot;)
+            Integer estrellas) {
+    }
+
+<span class="fc" id="L41">    public record ReporteRequest(</span>
+            @NotNull(message = &quot;Indica el motivo del reporte&quot;)
+            MotivoReporte motivo) {
+    }
+
+<span class="fc" id="L46">    public record CompartirRequest(</span>
+            @NotNull(message = &quot;Indica dónde compartir&quot;)
+            CanalCompartir canal,
+            @Size(max = 280, message = &quot;El mensaje no puede superar 280 caracteres&quot;)
+            String mensaje) {
+    }
+
+    // ---------------- Respuestas ----------------
+
+    /** Foto o video. De los videos solo se expone plataforma e id; la URL de embebido la arma el frontend. */
+<span class="fc" id="L56">    public record MediaDto(Long id, String tipo, String plataforma, String videoId, String subidoPor,</span>
+                           LocalDateTime creadoEn) {
+    }
+
+    /**
+     * Comentario visto por el usuario autenticado. {@code estado} es PUBLICADO o, solo para su autor, EN_REVISION.
+     * {@code puedeReportar} es falso para los propios, los que no estan publicados y los que ya reporto.
+     */
+<span class="fc" id="L64">    public record ComentarioDto(Long id, String autor, String avatar, String texto, LocalDateTime creadoEn,</span>
+                                boolean puedeEliminar, String estado, boolean puedeReportar) {
+    }
+
+    /** Resultado de reportar un comentario: si con este reporte quedo oculto y en revision. */
+<span class="fc" id="L69">    public record ReporteResultadoDto(long reportes, boolean enRevision) {</span>
+    }
+
+<span class="fc" id="L72">    public record ValoracionDto(double promedio, long total, Integer miValoracion) {</span>
+    }
+
+<span class="fc" id="L75">    public record CompartidoDto(Long eventoId, String evento, String usuario, String avatar, String mensaje,</span>
+                                LocalDateTime creadoEn) {
+    }
+
+<span class="fc" id="L79">    public record CompartirResultadoDto(long vecesCompartido) {</span>
+    }
+
+    /** Todo lo de comunidad de un evento, visto por el usuario autenticado. */
+<span class="fc" id="L83">    public record EventoComunidadDto(Long eventoId, boolean puedeEditar, List&lt;MediaDto&gt; fotos,</span>
+                                     List&lt;MediaDto&gt; videos, List&lt;ComentarioDto&gt; comentarios,
+                                     ValoracionDto valoracion, long vecesCompartido) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

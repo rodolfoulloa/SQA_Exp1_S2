@@ -63,6 +63,21 @@ class EventoFormTest {
         assertThat(errores).isEmpty();
     }
 
+    /** Sin sesgo por teclado o idioma: apostrofo tipografico y acentos combinados son nombres de lugar validos. */
+    @Test
+    void ciudadYPaisAceptanApostrofoTipograficoYAcentosCombinados() {
+        // Arrange
+        EventoForm f = valido();
+        f.setCiudad("O’Higgins");
+        f.setPais("Perú");
+
+        // Act
+        Set<ConstraintViolation<EventoForm>> errores = validador.validate(f);
+
+        // Assert
+        assertThat(errores).isEmpty();
+    }
+
     @Test
     void datosInvalidosGeneranErroresPorCampo() {
         // Arrange

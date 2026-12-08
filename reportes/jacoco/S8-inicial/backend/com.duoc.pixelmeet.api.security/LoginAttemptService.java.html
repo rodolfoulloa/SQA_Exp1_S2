@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LoginAttemptService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.security</a> &gt; <span class="el_source">LoginAttemptService.java</span></div><h1>LoginAttemptService.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.security;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Proteccion basica contra fuerza bruta (OWASP A07): despues de N intentos fallidos
+ * para un mismo usuario se bloquea el login durante unos minutos.
+ */
+@Service
+public class LoginAttemptService {
+
+    private final int maxIntentos;
+    private final Duration bloqueo;
+    private final Clock clock;
+<span class="fc" id="L24">    private final Map&lt;String, Registro&gt; registros = new ConcurrentHashMap&lt;&gt;();</span>
+
+    @Autowired
+    public LoginAttemptService(@Value(&quot;${app.login.max-intentos:5}&quot;) int maxIntentos,
+                               @Value(&quot;${app.login.bloqueo-minutos:5}&quot;) long bloqueoMinutos) {
+<span class="fc" id="L29">        this(maxIntentos, Duration.ofMinutes(bloqueoMinutos), Clock.systemUTC());</span>
+<span class="fc" id="L30">    }</span>
+
+<span class="fc" id="L32">    LoginAttemptService(int maxIntentos, Duration bloqueo, Clock clock) {</span>
+<span class="fc" id="L33">        this.maxIntentos = maxIntentos;</span>
+<span class="fc" id="L34">        this.bloqueo = bloqueo;</span>
+<span class="fc" id="L35">        this.clock = clock;</span>
+<span class="fc" id="L36">    }</span>
+
+    public boolean estaBloqueado(String usuario) {
+<span class="fc" id="L39">        Registro r = registros.get(clave(usuario));</span>
+<span class="fc bfc" id="L40" title="All 4 branches covered.">        if (r == null || r.bloqueadoHasta == null) {</span>
+<span class="fc" id="L41">            return false;</span>
+        }
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (Instant.now(clock).isAfter(r.bloqueadoHasta)) {</span>
+<span class="fc" id="L44">            registros.remove(clave(usuario));</span>
+<span class="fc" id="L45">            return false;</span>
+        }
+<span class="fc" id="L47">        return true;</span>
+    }
+
+    public void falla(String usuario) {
+<span class="fc" id="L51">        registros.compute(clave(usuario), (k, r) -&gt; {</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            Registro nuevo = r == null ? new Registro() : r;</span>
+<span class="fc" id="L53">            nuevo.fallos++;</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            if (nuevo.fallos &gt;= maxIntentos) {</span>
+<span class="fc" id="L55">                nuevo.bloqueadoHasta = Instant.now(clock).plus(bloqueo);</span>
+            }
+<span class="fc" id="L57">            return nuevo;</span>
+        });
+<span class="fc" id="L59">    }</span>
+
+    public void exito(String usuario) {
+<span class="fc" id="L62">        registros.remove(clave(usuario));</span>
+<span class="fc" id="L63">    }</span>
+
+    private static String clave(String usuario) {
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        return usuario == null ? &quot;&quot; : usuario.trim().toLowerCase(Locale.ROOT);</span>
+    }
+
+    private static final class Registro {
+        private int fallos;
+        private Instant bloqueadoHasta;
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

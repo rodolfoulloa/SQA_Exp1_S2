@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JsonSecurityHandlers.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.security</a> &gt; <span class="el_source">JsonSecurityHandlers.java</span></div><h1>JsonSecurityHandlers.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.security;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+
+/** Respuestas JSON para 401 (sin token o token invalido) y 403 (sin el rol requerido). */
+public final class JsonSecurityHandlers {
+
+    private JsonSecurityHandlers() {
+    }
+
+    public static AuthenticationEntryPoint entryPoint() {
+<span class="fc" id="L22">        return (HttpServletRequest req, HttpServletResponse res, AuthenticationException ex) -&gt; {</span>
+<span class="fc" id="L23">            res.setHeader(&quot;WWW-Authenticate&quot;, &quot;Bearer&quot;);</span>
+<span class="fc" id="L24">            escribir(res, req, 401, &quot;Unauthorized&quot;, &quot;Debes iniciar sesión para acceder a este recurso&quot;);</span>
+<span class="fc" id="L25">        };</span>
+    }
+
+    public static AccessDeniedHandler accessDenied() {
+<span class="fc" id="L29">        return (HttpServletRequest req, HttpServletResponse res, AccessDeniedException ex) -&gt;</span>
+<span class="fc" id="L30">                escribir(res, req, 403, &quot;Forbidden&quot;, &quot;No tienes permisos para este recurso&quot;);</span>
+    }
+
+    private static void escribir(HttpServletResponse res, HttpServletRequest req, int estado, String error,
+                                 String mensaje) throws IOException {
+<span class="fc" id="L35">        res.setStatus(estado);</span>
+<span class="fc" id="L36">        res.setContentType(MediaType.APPLICATION_JSON_VALUE);</span>
+<span class="fc" id="L37">        res.setCharacterEncoding(StandardCharsets.UTF_8.name());</span>
+        // Los textos son constantes; solo la ruta proviene de la peticion y se escapa.
+<span class="fc" id="L39">        String json = &quot;{\&quot;fecha\&quot;:\&quot;&quot; + Instant.now() + &quot;\&quot;,\&quot;estado\&quot;:&quot; + estado + &quot;,\&quot;error\&quot;:\&quot;&quot; + error</span>
+<span class="fc" id="L40">                + &quot;\&quot;,\&quot;mensaje\&quot;:\&quot;&quot; + mensaje + &quot;\&quot;,\&quot;ruta\&quot;:\&quot;&quot; + escapar(req.getRequestURI()) + &quot;\&quot;}&quot;;</span>
+<span class="fc" id="L41">        res.getWriter().write(json);</span>
+<span class="fc" id="L42">    }</span>
+
+    private static String escapar(String valor) {
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        return valor == null ? &quot;&quot; : valor.replace(&quot;\\&quot;, &quot;\\\\&quot;).replace(&quot;\&quot;&quot;, &quot;\\\&quot;&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

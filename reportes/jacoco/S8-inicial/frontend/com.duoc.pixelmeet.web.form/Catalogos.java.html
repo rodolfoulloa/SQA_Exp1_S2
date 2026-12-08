@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Catalogos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.form</a> &gt; <span class="el_source">Catalogos.java</span></div><h1>Catalogos.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.form;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Opciones que muestran los formularios (la API vuelve a validarlas con su lista blanca). */
+public final class Catalogos {
+
+<span class="fc" id="L11">    public static final List&lt;String&gt; JUEGOS = List.of(</span>
+            &quot;League of Legends&quot;, &quot;Valorant&quot;, &quot;Counter-Strike 2&quot;, &quot;Fortnite&quot;, &quot;Minecraft&quot;,
+            &quot;Rocket League&quot;, &quot;Street Fighter 6&quot;, &quot;Tekken 8&quot;, &quot;EA Sports FC&quot;, &quot;Genshin Impact&quot;,
+            &quot;Pokémon&quot;, &quot;Super Smash Bros.&quot;);
+
+<span class="fc" id="L16">    public static final List&lt;String&gt; AVATARES = List.of(&quot;avatar-1&quot;, &quot;avatar-2&quot;, &quot;avatar-3&quot;, &quot;avatar-4&quot;);</span>
+
+    /** Motivos para reportar un comentario (codigo de la API -&gt; texto visible). */
+<span class="fc" id="L19">    public static final Map&lt;String, String&gt; MOTIVOS_REPORTE = motivosReporte();</span>
+
+    private Catalogos() {
+    }
+
+    /** Mapa de solo lectura que conserva el orden en que se muestran las opciones. */
+    private static Map&lt;String, String&gt; motivosReporte() {
+<span class="fc" id="L26">        Map&lt;String, String&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L27">        m.put(&quot;OFENSIVO&quot;, &quot;Lenguaje ofensivo o insultos&quot;);</span>
+<span class="fc" id="L28">        m.put(&quot;ODIO_O_ACOSO&quot;, &quot;Odio, amenazas o acoso&quot;);</span>
+<span class="fc" id="L29">        m.put(&quot;ILEGAL&quot;, &quot;Contenido ilegal&quot;);</span>
+<span class="fc" id="L30">        m.put(&quot;SPAM&quot;, &quot;Spam o publicidad&quot;);</span>
+<span class="fc" id="L31">        return Collections.unmodifiableMap(m);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

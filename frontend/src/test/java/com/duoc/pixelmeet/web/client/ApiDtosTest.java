@@ -76,7 +76,8 @@ class ApiDtosTest {
         // Assert
         assertThat(iguales).isTrue();
         assertThat(a).hasSameHashCodeAs(b);
-        assertThat(a).isNotEqualTo(otroTipo).isNotEqualTo(otrosBytes).isNotEqualTo("no es foto");
+        assertThat(a).isNotEqualTo(otroTipo).isNotEqualTo(otrosBytes);
+        assertThat((Object) a).isNotEqualTo("no es foto");
     }
 
     @Test

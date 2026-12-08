@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UsuarioAdminForm.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.form</a> &gt; <span class="el_source">UsuarioAdminForm.java</span></div><h1>UsuarioAdminForm.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.form;
+
+import com.duoc.pixelmeet.web.client.ApiDtos.Usuario;
+import com.duoc.pixelmeet.web.client.ApiDtos.UsuarioAdminRequest;
+import jakarta.validation.constraints.Pattern;
+
+/**
+ * [Solo ADMIN] Formulario para crear o editar una cuenta. La API vuelve a validar todo.
+ * Nombre, correo y confirmacion vienen de {@link CuentaForm}; aqui la contrasena es opcional al editar:
+ * si queda vacia se conserva la actual.
+ */
+<span class="fc" id="L12">public class UsuarioAdminForm extends CuentaForm {</span>
+
+<span class="fc" id="L14">    @Pattern(regexp = &quot;^$|^(?=.*[A-Za-z])(?=.*\\d).{8,64}$&quot;,</span>
+             message = &quot;La contraseña debe tener entre 8 y 64 caracteres, con letras y números&quot;)
+    private String password = &quot;&quot;;
+
+    private boolean admin;
+
+<span class="fc" id="L20">    private boolean activo = true;</span>
+
+    public static UsuarioAdminForm desde(Usuario u) {
+<span class="fc" id="L23">        UsuarioAdminForm f = new UsuarioAdminForm();</span>
+<span class="fc" id="L24">        f.setNombre(u.nombre());</span>
+<span class="fc" id="L25">        f.setCorreo(u.email());</span>
+<span class="fc bfc" id="L26" title="All 4 branches covered.">        f.admin = u.roles() != null &amp;&amp; u.roles().contains(&quot;ADMIN&quot;);</span>
+<span class="fc" id="L27">        f.activo = u.activo();</span>
+<span class="fc" id="L28">        return f;</span>
+    }
+
+    public UsuarioAdminRequest aRequest() {
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        return new UsuarioAdminRequest(getNombre(), getCorreo(), password == null ? &quot;&quot; : password, admin, activo);</span>
+    }
+
+    @Override
+<span class="fc" id="L36">    public String getPassword() { return password; }</span>
+<span class="fc" id="L37">    public void setPassword(String password) { this.password = password; }</span>
+
+<span class="fc" id="L39">    public boolean isAdmin() { return admin; }</span>
+<span class="fc" id="L40">    public void setAdmin(boolean admin) { this.admin = admin; }</span>
+
+<span class="fc" id="L42">    public boolean isActivo() { return activo; }</span>
+<span class="fc" id="L43">    public void setActivo(boolean activo) { this.activo = activo; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

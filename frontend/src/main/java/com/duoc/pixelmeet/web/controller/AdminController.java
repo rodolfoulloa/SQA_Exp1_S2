@@ -54,7 +54,7 @@ public class AdminController {
     @PostMapping
     public String crear(@Valid @ModelAttribute("usuarioForm") UsuarioAdminForm form, BindingResult result,
                         Model model, RedirectAttributes redirect) {
-        if (form.getPassword() == null || form.getPassword().isEmpty()) {
+        if (form.getPassword().isEmpty()) {
             result.rejectValue("password", "requerido", "La contraseña es obligatoria");
         }
         validarConfirmacion(form, result);

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UsuarioAdminRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.dto</a> &gt; <span class="el_source">UsuarioAdminRequest.java</span></div><h1>UsuarioAdminRequest.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/**
+ * [Solo ADMIN] Datos para crear o editar una cuenta.
+ * Al crear, la contrasena es obligatoria; al editar, si viene vacia se conserva la actual.
+ * El rol USER se asigna siempre; {@code admin} agrega el rol ADMIN.
+ */
+<span class="fc" id="L13">public record UsuarioAdminRequest(</span>
+        @NotBlank(message = &quot;El nombre es obligatorio&quot;)
+        @Size(min = 2, max = 60, message = &quot;El nombre debe tener entre 2 y 60 caracteres&quot;)
+        @Pattern(regexp = &quot;^[\\p{L} .'-]+$&quot;, message = &quot;El nombre solo puede tener letras y espacios&quot;)
+        String nombre,
+
+        @NotBlank(message = &quot;El correo es obligatorio&quot;)
+        @Email(message = &quot;Ingresa un correo válido&quot;)
+        @Size(max = 100, message = &quot;El correo no puede superar 100 caracteres&quot;)
+        String correo,
+
+        @Pattern(regexp = &quot;^$|^(?=.*[A-Za-z])(?=.*\\d).{8,64}$&quot;,
+                message = &quot;La contraseña debe tener entre 8 y 64 caracteres, con letras y números&quot;)
+        String password,
+
+        boolean admin,
+
+        Boolean activo) {
+
+    public boolean tienePassword() {
+<span class="fc bfc" id="L33" title="All 4 branches covered.">        return password != null &amp;&amp; !password.isEmpty();</span>
+    }
+
+    /** Si no se indica, la cuenta queda activa. */
+    public boolean estaActivo() {
+<span class="fc bfc" id="L38" title="All 4 branches covered.">        return activo == null || activo;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

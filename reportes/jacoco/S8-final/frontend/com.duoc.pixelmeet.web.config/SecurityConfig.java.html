@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SecurityConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.config</a> &gt; <span class="el_source">SecurityConfig.java</span></div><h1>SecurityConfig.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.config;
+
+import com.duoc.pixelmeet.web.security.ApiAuthenticationProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.web.PortMapperImpl;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.header.writers.CrossOriginEmbedderPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+
+import java.util.Map;
+
+/**
+ * Seguridad del frontend.
+ * &lt;ul&gt;
+ *   &lt;li&gt;Publicas: inicio, busqueda de eventos, login, registro y recursos estaticos.&lt;/li&gt;
+ *   &lt;li&gt;Privadas: detalle de eventos, publicar, fotos y videos, comentarios, valoraciones, compartir y
+ *       perfil. Solo ADMIN: /admin/**.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * La autenticacion se delega en la API (ApiAuthenticationProvider), que devuelve un JWT.
+ * Con app.https.enabled=true toda peticion HTTP se redirige a HTTPS y se envia HSTS.
+ */
+@Configuration
+@EnableWebSecurity
+<span class="fc" id="L34">public class SecurityConfig {</span>
+
+<span class="fc" id="L36">    static final String[] RUTAS_PUBLICAS = {</span>
+            &quot;/&quot;, &quot;/home&quot;, &quot;/eventos&quot;, &quot;/login&quot;, &quot;/registro&quot;, &quot;/error&quot;,
+            &quot;/images/**&quot;, &quot;/css/**&quot;, &quot;/webjars/**&quot;, &quot;/favicon.ico&quot;
+    };
+
+    private static final String CSP =
+            &quot;default-src 'self'; &quot;
+            + &quot;img-src 'self' data:; &quot;
+            + &quot;style-src 'self'; &quot;
+            + &quot;script-src 'self'; &quot;
+            + &quot;font-src 'self'; &quot;
+            + &quot;connect-src 'self'; &quot;
+            + &quot;form-action 'self'; &quot;
+            + &quot;frame-ancestors 'none'; &quot;
+            + &quot;base-uri 'self'; &quot;
+            + &quot;object-src 'none'&quot;;
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ApiAuthenticationProvider apiProvider,
+                                                   @Value(&quot;${app.https.enabled:false}&quot;) boolean https,
+                                                   @Value(&quot;${app.https.http-port:8080}&quot;) int httpPort,
+                                                   @Value(&quot;${app.https.https-port:8443}&quot;) int httpsPort)
+            throws Exception {
+<span class="fc" id="L59">        http</span>
+<span class="fc" id="L60">            .authenticationProvider(apiProvider)</span>
+<span class="fc" id="L61">            .authorizeHttpRequests(auth -&gt; auth</span>
+<span class="fc" id="L62">                .requestMatchers(RUTAS_PUBLICAS).permitAll()</span>
+<span class="fc" id="L63">                .requestMatchers(&quot;/admin/**&quot;).hasRole(&quot;ADMIN&quot;)</span>
+<span class="fc" id="L64">                .requestMatchers(&quot;/eventos/*&quot;, &quot;/eventos/*/**&quot;, &quot;/perfil&quot;).hasAnyRole(&quot;USER&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L65">                .anyRequest().authenticated()</span>
+            )
+<span class="fc" id="L67">            .formLogin(form -&gt; form</span>
+<span class="fc" id="L68">                .loginPage(&quot;/login&quot;)</span>
+<span class="fc" id="L69">                .defaultSuccessUrl(&quot;/home&quot;, false)</span>
+<span class="fc" id="L70">                .failureHandler(manejadorFallos())</span>
+<span class="fc" id="L71">                .permitAll()</span>
+            )
+<span class="fc" id="L73">            .logout(logout -&gt; logout</span>
+<span class="fc" id="L74">                .logoutUrl(&quot;/logout&quot;)</span>
+<span class="fc" id="L75">                .logoutSuccessUrl(&quot;/login?logout&quot;)</span>
+<span class="fc" id="L76">                .invalidateHttpSession(true)</span>
+<span class="fc" id="L77">                .clearAuthentication(true)</span>
+<span class="fc" id="L78">                .deleteCookies(&quot;PIXELMEET_SESSION&quot;)</span>
+<span class="fc" id="L79">                .permitAll()</span>
+            )
+            // CSRF activo (por defecto): Thymeleaf agrega el token en cada formulario th:action.
+<span class="fc" id="L82">            .csrf(Customizer.withDefaults())</span>
+<span class="fc" id="L83">            .sessionManagement(session -&gt; session</span>
+<span class="fc" id="L84">                .sessionFixation(fixation -&gt; fixation.changeSessionId())</span>
+<span class="fc" id="L85">                .maximumSessions(3)</span>
+            )
+<span class="fc" id="L87">            .headers(headers -&gt; headers</span>
+<span class="fc" id="L88">                .frameOptions(frame -&gt; frame.deny())</span>
+<span class="fc" id="L89">                .contentSecurityPolicy(csp -&gt; csp.policyDirectives(CSP))</span>
+<span class="fc" id="L90">                .referrerPolicy(ref -&gt; ref.policy(</span>
+                        ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+<span class="fc" id="L92">                .permissionsPolicyHeader(p -&gt; p.policy(&quot;camera=(), microphone=(), geolocation=()&quot;))</span>
+                // Aislamiento entre origenes (ZAP: Cross-Origin-*-Policy, mitigacion de Spectre)
+<span class="fc" id="L94">                .crossOriginOpenerPolicy(coop -&gt; coop.policy(</span>
+                        CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))
+<span class="fc" id="L96">                .crossOriginEmbedderPolicy(coep -&gt; coep.policy(</span>
+                        CrossOriginEmbedderPolicyHeaderWriter.CrossOriginEmbedderPolicy.REQUIRE_CORP))
+<span class="fc" id="L98">                .crossOriginResourcePolicy(corp -&gt; corp.policy(</span>
+                        CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy.SAME_ORIGIN))
+<span class="fc" id="L100">                .httpStrictTransportSecurity(hsts -&gt; hsts</span>
+<span class="fc" id="L101">                    .includeSubDomains(true)</span>
+<span class="fc" id="L102">                    .maxAgeInSeconds(31536000))</span>
+            );
+
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (https) {</span>
+            // Puertos internos del contenedor y puertos publicados por Docker (80 -&gt; 443).
+<span class="fc" id="L107">            PortMapperImpl portMapper = new PortMapperImpl();</span>
+<span class="fc" id="L108">            portMapper.setPortMappings(Map.of(</span>
+<span class="fc" id="L109">                    String.valueOf(httpPort), String.valueOf(httpsPort),</span>
+                    &quot;80&quot;, &quot;443&quot;));
+<span class="fc" id="L111">            http.portMapper(pm -&gt; pm.portMapper(portMapper))</span>
+<span class="fc" id="L112">                .redirectToHttps(Customizer.withDefaults());</span>
+        }
+<span class="fc" id="L114">        return http.build();</span>
+    }
+
+    /** Traduce el motivo del fallo a un parametro que la vista muestra con un mensaje fijo. */
+    private AuthenticationFailureHandler manejadorFallos() {
+<span class="fc" id="L119">        return (request, response, ex) -&gt; {</span>
+<span class="fc" id="L120">            String motivo = &quot;error&quot;;</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">            if (ex instanceof LockedException) {</span>
+<span class="fc" id="L122">                motivo = &quot;bloqueado&quot;;</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">            } else if (ex instanceof AuthenticationServiceException) {</span>
+<span class="fc" id="L124">                motivo = &quot;servicio&quot;;</span>
+            }
+<span class="fc" id="L126">            response.sendRedirect(request.getContextPath() + &quot;/login?&quot; + motivo);</span>
+<span class="fc" id="L127">        };</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

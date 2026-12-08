@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HttpsConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.config</a> &gt; <span class="el_source">HttpsConfig.java</span></div><h1>HttpsConfig.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.config;
+
+import org.apache.catalina.connector.Connector;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Con HTTPS activo, el conector principal de Tomcat atiende TLS (server.ssl.*) y se agrega
+ * un segundo conector HTTP cuya unica funcion es recibir http://... y redirigir a https://...
+ * (la redireccion la hace Spring Security con redirectToHttps).
+ */
+@Configuration
+@ConditionalOnProperty(name = &quot;app.https.enabled&quot;, havingValue = &quot;true&quot;)
+<span class="fc" id="L18">public class HttpsConfig {</span>
+
+    @Bean
+    public WebServerFactoryCustomizer&lt;TomcatServletWebServerFactory&gt; conectorHttp(
+            @Value(&quot;${app.https.http-port:8080}&quot;) int httpPort,
+            @Value(&quot;${app.https.https-port:8443}&quot;) int httpsPort) {
+<span class="fc" id="L24">        return factory -&gt; {</span>
+<span class="fc" id="L25">            Connector http = new Connector(TomcatServletWebServerFactory.DEFAULT_PROTOCOL);</span>
+<span class="fc" id="L26">            http.setScheme(&quot;http&quot;);</span>
+<span class="fc" id="L27">            http.setPort(httpPort);</span>
+<span class="fc" id="L28">            http.setSecure(false);</span>
+<span class="fc" id="L29">            http.setRedirectPort(httpsPort);</span>
+<span class="fc" id="L30">            factory.addAdditionalConnectors(http);</span>
+<span class="fc" id="L31">        };</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

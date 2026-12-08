@@ -1,0 +1,171 @@
+{
+  "proyecto": "pixelmeet-web",
+  "qualityGate": "ERROR",
+  "medidas": {
+    "coverage": "99.4",
+    "alert_status": "ERROR",
+    "bugs": "3",
+    "reliability_rating": "4.0",
+    "code_smells": "0",
+    "duplicated_lines_density": "0.6",
+    "security_rating": "1.0",
+    "ncloc": "2911",
+    "vulnerabilities": "0",
+    "security_hotspots": "0",
+    "security_review_rating": "1.0",
+    "sqale_rating": "1.0"
+  },
+  "issues": [
+    {
+      "key": "1290ee23-4790-4e3f-b12f-62bbe8aa94c3",
+      "rule": "Web:InputWithoutLabelCheck",
+      "severity": "MAJOR",
+      "component": "pixelmeet-web:src/main/resources/templates/admin-comentarios.html",
+      "project": "pixelmeet-web",
+      "line": 65,
+      "hash": "e9cccf8316f7b3452e86705d8036c170",
+      "textRange": {
+        "startLine": 65,
+        "endLine": 66,
+        "startOffset": 24,
+        "endOffset": 91
+      },
+      "flows": [],
+      "status": "OPEN",
+      "message": "Add an \"id\" attribute to this input field and associate it with a label.",
+      "effort": "5min",
+      "debt": "5min",
+      "author": "rodolfou@gmail.com",
+      "tags": [
+        "accessibility",
+        "wcag2-a"
+      ],
+      "creationDate": "2026-12-07T00:45:11+0000",
+      "updateDate": "2026-12-08T19:53:23+0000",
+      "type": "BUG",
+      "scope": "MAIN",
+      "quickFixAvailable": false,
+      "messageFormattings": [],
+      "codeVariants": [],
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "cleanCodeAttributeCategory": "CONSISTENT",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "issueStatus": "OPEN",
+      "prioritizedRule": false,
+      "fromSonarQubeUpdate": false,
+      "internalTags": [],
+      "linkedTicketStatus": "NOT_LINKED"
+    },
+    {
+      "key": "e3fe966b-d454-4ad5-ba12-ca691912549b",
+      "rule": "Web:InputWithoutLabelCheck",
+      "severity": "MAJOR",
+      "component": "pixelmeet-web:src/main/resources/templates/evento-detalle.html",
+      "project": "pixelmeet-web",
+      "line": 155,
+      "hash": "0873d9c9e1b6523ea890a47c53c97e63",
+      "textRange": {
+        "startLine": 155,
+        "endLine": 156,
+        "startOffset": 40,
+        "endOffset": 76
+      },
+      "flows": [],
+      "status": "OPEN",
+      "message": "Add an \"id\" attribute to this input field and associate it with a label.",
+      "effort": "5min",
+      "debt": "5min",
+      "author": "rodolfou@gmail.com",
+      "tags": [
+        "accessibility",
+        "wcag2-a"
+      ],
+      "creationDate": "2026-12-07T00:45:11+0000",
+      "updateDate": "2026-12-08T19:53:23+0000",
+      "type": "BUG",
+      "scope": "MAIN",
+      "quickFixAvailable": false,
+      "messageFormattings": [],
+      "codeVariants": [],
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "cleanCodeAttributeCategory": "CONSISTENT",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "issueStatus": "OPEN",
+      "prioritizedRule": false,
+      "fromSonarQubeUpdate": false,
+      "internalTags": [],
+      "linkedTicketStatus": "NOT_LINKED"
+    },
+    {
+      "key": "675c481d-a506-4694-994f-9e354b7375f2",
+      "rule": "java:S5845",
+      "severity": "CRITICAL",
+      "component": "pixelmeet-web:src/test/java/com/duoc/pixelmeet/web/client/ApiDtosTest.java",
+      "project": "pixelmeet-web",
+      "line": 79,
+      "hash": "5206b0a49d9c508e14c5cf69ef0091c5",
+      "textRange": {
+        "startLine": 79,
+        "endLine": 79,
+        "startOffset": 83,
+        "endOffset": 95
+      },
+      "flows": [
+        {
+          "locations": [
+            {
+              "component": "pixelmeet-web:src/test/java/com/duoc/pixelmeet/web/client/ApiDtosTest.java",
+              "textRange": {
+                "startLine": 79,
+                "endLine": 79,
+                "startOffset": 19,
+                "endOffset": 20
+              },
+              "msg": "Actual",
+              "msgFormattings": []
+            }
+          ]
+        }
+      ],
+      "status": "OPEN",
+      "message": "Change the assertion arguments to not compare dissimilar types.",
+      "effort": "5min",
+      "debt": "5min",
+      "author": "rodolfou@gmail.com",
+      "tags": [
+        "tests"
+      ],
+      "creationDate": "2026-11-29T22:07:47+0000",
+      "updateDate": "2026-12-08T19:53:23+0000",
+      "type": "BUG",
+      "scope": "TEST",
+      "quickFixAvailable": false,
+      "messageFormattings": [],
+      "codeVariants": [],
+      "cleanCodeAttribute": "LOGICAL",
+      "cleanCodeAttributeCategory": "INTENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "issueStatus": "OPEN",
+      "prioritizedRule": false,
+      "fromSonarQubeUpdate": false,
+      "internalTags": [],
+      "linkedTicketStatus": "NOT_LINKED"
+    }
+  ],
+  "hotspots": []
+}

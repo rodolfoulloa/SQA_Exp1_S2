@@ -4,6 +4,9 @@ import com.duoc.pixelmeet.api.controller.AdminController;
 import com.duoc.pixelmeet.api.security.JwtService;
 import com.duoc.pixelmeet.api.service.AdminService;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+import org.springframework.boot.SpringApplication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.web.SecurityFilterChain;
@@ -33,5 +36,20 @@ class PixelMeetApiApplicationTests extends ApiTestBase {
         assertThat(contexto).isNotNull();
         assertThat(todosPresentes).isTrue();
         assertThat(mvc).isNotNull();
+    }
+
+    @Test
+    void mainArrancaSpringBootConLaClasePrincipalYSusArgumentos() {
+        // Arrange: se reemplaza SpringApplication para no levantar un segundo contexto real.
+        String[] args = {"--server.port=0", "--spring.profiles.active=prueba"};
+        try (MockedStatic<SpringApplication> spring = Mockito.mockStatic(SpringApplication.class)) {
+
+            // Act
+            PixelMeetApiApplication.main(args);
+
+            // Assert
+            spring.verify(() -> SpringApplication.run(PixelMeetApiApplication.class, args));
+            spring.verifyNoMoreInteractions();
+        }
     }
 }

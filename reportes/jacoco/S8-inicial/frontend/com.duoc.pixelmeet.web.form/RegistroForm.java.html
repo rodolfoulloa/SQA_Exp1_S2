@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegistroForm.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.form</a> &gt; <span class="el_source">RegistroForm.java</span></div><h1>RegistroForm.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.form;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/**
+ * Datos del formulario de registro (validados con Bean Validation).
+ */
+<span class="fc" id="L11">public class RegistroForm {</span>
+
+    @NotBlank(message = &quot;El nombre es obligatorio&quot;)
+    @Size(max = 60, message = &quot;El nombre no puede superar 60 caracteres&quot;)
+    private String nombre;
+
+    @NotBlank(message = &quot;El correo es obligatorio&quot;)
+    @Email(message = &quot;Ingresa un correo válido&quot;)
+    @Size(max = 100, message = &quot;El correo no puede superar 100 caracteres&quot;)
+    private String correo;
+
+    @NotBlank(message = &quot;La contraseña es obligatoria&quot;)
+    @Size(min = 8, max = 64, message = &quot;La contraseña debe tener entre 8 y 64 caracteres&quot;)
+    @Pattern(regexp = &quot;^(?=.*[A-Za-z])(?=.*\\d).+$&quot;,
+             message = &quot;La contraseña debe incluir letras y números&quot;)
+    private String password;
+
+    @NotBlank(message = &quot;Confirma tu contraseña&quot;)
+    private String confirmarPassword;
+
+<span class="fc" id="L31">    public String getNombre() { return nombre; }</span>
+<span class="fc" id="L32">    public void setNombre(String nombre) { this.nombre = nombre; }</span>
+
+<span class="fc" id="L34">    public String getCorreo() { return correo; }</span>
+<span class="fc" id="L35">    public void setCorreo(String correo) { this.correo = correo; }</span>
+
+<span class="fc" id="L37">    public String getPassword() { return password; }</span>
+<span class="fc" id="L38">    public void setPassword(String password) { this.password = password; }</span>
+
+<span class="fc" id="L40">    public String getConfirmarPassword() { return confirmarPassword; }</span>
+<span class="fc" id="L41">    public void setConfirmarPassword(String confirmarPassword) { this.confirmarPassword = confirmarPassword; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

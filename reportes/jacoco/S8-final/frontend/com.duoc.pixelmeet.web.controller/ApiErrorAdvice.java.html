@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiErrorAdvice.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.controller</a> &gt; <span class="el_source">ApiErrorAdvice.java</span></div><h1>ApiErrorAdvice.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.controller;
+
+import com.duoc.pixelmeet.web.client.ApiException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+
+/** Convierte los errores de la API en paginas amigables, sin mostrar detalles internos. */
+@ControllerAdvice
+<span class="fc" id="L16">public class ApiErrorAdvice {</span>
+
+<span class="fc" id="L18">    private static final Logger log = LoggerFactory.getLogger(ApiErrorAdvice.class);</span>
+
+    @ExceptionHandler(ApiException.class)
+    public String manejar(ApiException ex, HttpServletRequest request, HttpServletResponse response, Model model) {
+<span class="fc bfc" id="L22" title="All 5 branches covered.">        switch (ex.getTipo()) {</span>
+            case NO_AUTENTICADO -&gt; {
+                // El JWT vencio o fue rechazado: se cierra la sesion local y se pide login nuevamente.
+<span class="fc" id="L25">                HttpSession session = request.getSession(false);</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">                if (session != null) {</span>
+<span class="fc" id="L27">                    session.invalidate();</span>
+                }
+<span class="fc" id="L29">                SecurityContextHolder.clearContext();</span>
+<span class="fc" id="L30">                return &quot;redirect:/login?expirado&quot;;</span>
+            }
+<span class="fc" id="L32">            case NO_ENCONTRADO -&gt; response.setStatus(404);</span>
+<span class="fc" id="L33">            case PROHIBIDO -&gt; response.setStatus(403);</span>
+<span class="fc" id="L34">            case VALIDACION -&gt; response.setStatus(400);</span>
+            default -&gt; {
+<span class="fc" id="L36">                log.warn(&quot;Problema al consultar la API: {}&quot;, ex.getMessage());</span>
+<span class="fc" id="L37">                response.setStatus(503);</span>
+            }
+        }
+<span class="fc" id="L40">        model.addAttribute(&quot;status&quot;, response.getStatus());</span>
+<span class="fc" id="L41">        return &quot;error&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

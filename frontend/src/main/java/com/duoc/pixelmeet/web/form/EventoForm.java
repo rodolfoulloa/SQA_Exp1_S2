@@ -17,7 +17,8 @@ import java.time.LocalDateTime;
  */
 public class EventoForm {
 
-    private static final String TEXTO_GEO = "^[\\p{L} .'-]*$";
+    /** Letras (con acentos compuestos o combinados), espacios, punto, guion y apostrofo recto o tipografico ("O’Higgins"). */
+    private static final String TEXTO_GEO = "^[\\p{L}\\p{M} .'\\u2019-]*$";
 
     @NotBlank(message = "El nombre es obligatorio")
     @Size(min = 3, max = 120, message = "Debe tener entre 3 y 120 caracteres")

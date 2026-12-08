@@ -61,9 +61,11 @@
                     <form method="post" class="d-flex gap-2 align-items-center"
                           th:action="@{/admin/comentarios/{id}/rechazar(id=${c.id})}" th:if="${c.estado != 'RECHAZADO'}">
                         <input type="hidden" name="volver" th:value="${estado}">
-                        <label class="visually-hidden" th:for="'motivo-' + ${c.id}">Motivo del rechazo</label>
-                        <input type="text" class="form-control form-control-sm" name="motivo" maxlength="200"
-                               placeholder="Motivo (opcional)" th:id="'motivo-' + ${c.id}">
+                        <label class="mb-0 flex-grow-1">
+                            <span class="visually-hidden">Motivo del rechazo</span>
+                            <input type="text" class="form-control form-control-sm" name="motivo" maxlength="200"
+                                   placeholder="Motivo (opcional)">
+                        </label>
                         <button type="submit" class="btn btn-sm btn-outline-danger">Rechazar</button>
                     </form>
                     <form method="post" class="mt-2" th:action="@{/admin/comentarios/{id}/aprobar(id=${c.id})}"

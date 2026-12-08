@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventoController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.controller</a> &gt; <span class="el_source">EventoController.java</span></div><h1>EventoController.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.controller;
+
+import com.duoc.pixelmeet.web.client.ApiDtos.EventoResumen;
+import com.duoc.pixelmeet.web.client.ApiDtos.Filtros;
+import com.duoc.pixelmeet.web.client.ApiException;
+import com.duoc.pixelmeet.web.client.BusquedaForm;
+import com.duoc.pixelmeet.web.client.PixelMeetApiClient;
+import com.duoc.pixelmeet.web.form.Catalogos;
+import com.duoc.pixelmeet.web.form.EventoForm;
+import com.duoc.pixelmeet.web.security.SesionUsuario;
+import jakarta.validation.Valid;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
+import java.util.Set;
+
+@Controller
+@RequestMapping(&quot;/eventos&quot;)
+public class EventoController {
+
+    private static final String VISTA_NUEVO = &quot;evento-nuevo&quot;;
+<span class="fc" id="L30">    private static final Set&lt;String&gt; CAMPOS_FORM = Set.of(&quot;nombre&quot;, &quot;videojuego&quot;, &quot;tipo&quot;, &quot;modalidad&quot;, &quot;pais&quot;,</span>
+            &quot;ciudad&quot;, &quot;fechaHora&quot;, &quot;resumen&quot;, &quot;descripcion&quot;, &quot;ubicacion&quot;, &quot;enlaceAcceso&quot;, &quot;requisitos&quot;,
+            &quot;inscripcion&quot;, &quot;precio&quot;, &quot;cupos&quot;);
+
+    private final PixelMeetApiClient api;
+
+<span class="fc" id="L36">    public EventoController(PixelMeetApiClient api) {</span>
+<span class="fc" id="L37">        this.api = api;</span>
+<span class="fc" id="L38">    }</span>
+
+    /** [Publica] Busqueda y filtrado; muestra informacion resumida. */
+    @GetMapping
+    public String buscar(@ModelAttribute(&quot;busqueda&quot;) BusquedaForm busqueda, Model model) {
+        Filtros opciones;
+        List&lt;EventoResumen&gt; eventos;
+        try {
+<span class="fc" id="L46">            opciones = api.filtros();</span>
+<span class="fc" id="L47">            eventos = api.buscar(busqueda);</span>
+<span class="fc" id="L48">        } catch (ApiException ex) {</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            if (ex.getTipo() != ApiException.Tipo.VALIDACION) {</span>
+<span class="fc" id="L50">                throw ex;</span>
+            }
+<span class="fc" id="L52">            opciones = api.filtros();</span>
+<span class="fc" id="L53">            eventos = List.of();</span>
+<span class="fc" id="L54">            model.addAttribute(&quot;errorBusqueda&quot;, ex.getMessage());</span>
+<span class="fc" id="L55">        }</span>
+<span class="fc" id="L56">        model.addAttribute(&quot;opciones&quot;, opciones);</span>
+<span class="fc" id="L57">        model.addAttribute(&quot;eventos&quot;, eventos);</span>
+<span class="fc" id="L58">        return &quot;eventos&quot;;</span>
+    }
+
+    /** [Privada] Formulario para publicar un evento. */
+    @GetMapping(&quot;/nuevo&quot;)
+    public String nuevo(Model model) {
+<span class="fc" id="L64">        model.addAttribute(&quot;eventoForm&quot;, new EventoForm());</span>
+<span class="fc" id="L65">        return VISTA_NUEVO;</span>
+    }
+
+    /** [Privada] Publica el evento en la API con el JWT de la sesion; el organizador lo asigna la API. */
+    @PostMapping(&quot;/nuevo&quot;)
+    public String publicar(@Valid @ModelAttribute(&quot;eventoForm&quot;) EventoForm form, BindingResult result,
+                           RedirectAttributes redirect) {
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (result.hasErrors()) {</span>
+<span class="fc" id="L73">            return VISTA_NUEVO;</span>
+        }
+        try {
+<span class="fc" id="L76">            long id = api.publicarEvento(form.aRequest(), SesionUsuario.token()).id();</span>
+<span class="fc" id="L77">            redirect.addFlashAttribute(&quot;mensaje&quot;, &quot;Evento publicado correctamente&quot;);</span>
+<span class="fc" id="L78">            return &quot;redirect:/eventos/&quot; + id;</span>
+<span class="fc" id="L79">        } catch (ApiException ex) {</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            if (ex.getTipo() != ApiException.Tipo.VALIDACION) {</span>
+<span class="fc" id="L81">                throw ex;</span>
+            }
+<span class="fc" id="L83">            ex.getCampos().forEach((campo, msg) -&gt; {</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                if (CAMPOS_FORM.contains(campo)) {</span>
+<span class="fc" id="L85">                    result.rejectValue(campo, &quot;api&quot;, msg);</span>
+                }
+<span class="fc" id="L87">            });</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            if (!result.hasErrors()) {</span>
+<span class="fc" id="L89">                result.reject(&quot;api&quot;, ex.getMessage());</span>
+            }
+<span class="fc" id="L91">            return VISTA_NUEVO;</span>
+        }
+    }
+
+    /** [Privada] Detalle completo; la API valida el JWT del usuario. */
+    @GetMapping(&quot;/{id}&quot;)
+    public String detalle(@PathVariable long id, Model model) {
+<span class="fc" id="L98">        String token = SesionUsuario.token();</span>
+<span class="fc" id="L99">        model.addAttribute(&quot;evento&quot;, api.detalle(id, token));</span>
+<span class="fc" id="L100">        model.addAttribute(&quot;comunidad&quot;, api.comunidad(id, token));</span>
+<span class="fc" id="L101">        model.addAttribute(&quot;redes&quot;, RedesSociales.CANALES);</span>
+<span class="fc" id="L102">        model.addAttribute(&quot;motivosReporte&quot;, Catalogos.MOTIVOS_REPORTE);</span>
+<span class="fc" id="L103">        return &quot;evento-detalle&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

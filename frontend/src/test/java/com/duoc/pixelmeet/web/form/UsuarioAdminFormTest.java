@@ -143,4 +143,21 @@ class UsuarioAdminFormTest {
         // Assert
         assertThat(errores).isEmpty();
     }
+
+    @Test
+    void confirmacionVaciaNoEsErrorDeValidacionAlEditar() {
+        // Arrange
+        UsuarioAdminForm f = new UsuarioAdminForm();
+        f.setNombre("Camila Rojas");
+        f.setCorreo("g@pixelmeet.cl");
+        f.setConfirmarPassword(null);
+
+        // Act
+        Set<ConstraintViolation<UsuarioAdminForm>> errores = validador.validate(f);
+
+        // Assert
+        assertThat(errores).isEmpty();
+        assertThat(f.confirmacionNoCoincide()).isFalse();
+        assertThat(f).isInstanceOf(CuentaForm.class);
+    }
 }

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FiltroContenido.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.service</a> &gt; <span class="el_source">FiltroContenido.java</span></div><h1>FiltroContenido.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.service;
+
+import org.springframework.stereotype.Component;
+
+import java.text.Normalizer;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+/**
+ * Filtro automatico de comentarios ofensivos o ilegales.
+ * &lt;p&gt;
+ * Antes de comparar, normaliza el texto para que no se pueda esquivar con mayusculas, tildes, simbolos o numeros
+ * en vez de letras (&quot;T0NT0&quot;, &quot;id1ota&quot;, &quot;c.o.c.a.i.n.a&quot; se detectan igual). La comparacion es por palabra o frase
+ * completa, para no marcar palabras inocentes que contienen un termino (por ejemplo &quot;computador&quot; no contiene &quot;puta&quot;
+ * como palabra).
+ * &lt;p&gt;
+ * El filtro no borra nada: si detecta un termino, el comentario queda en revision para que un administrador decida.
+ */
+@Component
+<span class="fc" id="L24">public class FiltroContenido {</span>
+
+    /** Categoria del hallazgo -&gt; terminos (ya normalizados: minusculas, sin tildes). */
+<span class="fc" id="L27">    private static final Map&lt;String, List&lt;String&gt;&gt; TERMINOS = new LinkedHashMap&lt;&gt;();</span>
+
+    static {
+<span class="fc" id="L30">        TERMINOS.put(&quot;lenguaje ofensivo&quot;, List.of(</span>
+                &quot;idiota&quot;, &quot;imbecil&quot;, &quot;estupido&quot;, &quot;estupida&quot;, &quot;tarado&quot;, &quot;tarada&quot;, &quot;retrasado&quot;, &quot;retrasada&quot;,
+                &quot;mierda&quot;, &quot;puta&quot;, &quot;puto&quot;, &quot;hijo de puta&quot;, &quot;conchetumare&quot;, &quot;conchatumadre&quot;, &quot;ctm&quot;, &quot;culiao&quot;,
+                &quot;culiado&quot;, &quot;aweonao&quot;, &quot;maricon&quot;, &quot;basura humana&quot;, &quot;pendejo&quot;, &quot;subnormal&quot;));
+<span class="fc" id="L34">        TERMINOS.put(&quot;amenazas o acoso&quot;, List.of(</span>
+                &quot;te voy a matar&quot;, &quot;te mato&quot;, &quot;matate&quot;, &quot;suicidate&quot;, &quot;te voy a buscar&quot;, &quot;se donde vives&quot;,
+                &quot;ojala te mueras&quot;, &quot;muerete&quot;));
+<span class="fc" id="L37">        TERMINOS.put(&quot;contenido ilegal&quot;, List.of(</span>
+                &quot;cocaina&quot;, &quot;pasta base&quot;, &quot;vendo droga&quot;, &quot;vendo drogas&quot;, &quot;vendo marihuana&quot;, &quot;vendo armas&quot;,
+                &quot;vendo pistola&quot;, &quot;cuentas robadas&quot;, &quot;tarjetas clonadas&quot;, &quot;hackear cuentas&quot;, &quot;keygen&quot;,
+                &quot;juegos pirata&quot;, &quot;juegos piratas&quot;, &quot;descarga pirata&quot;));
+    }
+
+<span class="fc" id="L43">    private static final Pattern NO_LETRAS = Pattern.compile(&quot;[^a-z ]+&quot;);</span>
+<span class="fc" id="L44">    private static final Pattern ESPACIOS = Pattern.compile(&quot; +&quot;);</span>
+<span class="fc" id="L45">    private static final Pattern LETRAS_SEPARADAS = Pattern.compile(&quot;\\b([a-z]) (?=[a-z]\\b)&quot;);</span>
+
+    /** Devuelve la categoria detectada, o vacio si el texto parece adecuado. */
+    public Optional&lt;String&gt; revisar(String texto) {
+<span class="fc bfc" id="L49" title="All 4 branches covered.">        if (texto == null || texto.isBlank()) {</span>
+<span class="fc" id="L50">            return Optional.empty();</span>
+        }
+<span class="fc" id="L52">        String normalizado = &quot; &quot; + normalizar(texto) + &quot; &quot;;</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        for (Map.Entry&lt;String, List&lt;String&gt;&gt; categoria : TERMINOS.entrySet()) {</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            for (String termino : categoria.getValue()) {</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">                if (normalizado.contains(&quot; &quot; + termino + &quot; &quot;)) {</span>
+<span class="fc" id="L56">                    return Optional.of(categoria.getKey());</span>
+                }
+<span class="fc" id="L58">            }</span>
+<span class="fc" id="L59">        }</span>
+<span class="fc" id="L60">        return Optional.empty();</span>
+    }
+
+    /** &quot;¡Eres un ID1OTA, c.o.c.a.i.n.a!&quot; -&gt; &quot;eres un idiota cocaina&quot;. */
+    static String normalizar(String texto) {
+<span class="fc" id="L65">        String t = Normalizer.normalize(texto.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)</span>
+<span class="fc" id="L66">                .replaceAll(&quot;\\p{M}&quot;, &quot;&quot;);</span>
+<span class="fc" id="L67">        t = t.replace('0', 'o').replace('1', 'i').replace('3', 'e').replace('4', 'a')</span>
+<span class="fc" id="L68">                .replace('5', 's').replace('7', 't').replace('@', 'a').replace('$', 's');</span>
+        // Los puntos, guiones o asteriscos entre letras sueltas no separan palabras (&quot;c.o.c.a&quot; -&gt; &quot;coca&quot;);
+        // entre palabras completas si separan (&quot;hijo-de-puta&quot; -&gt; &quot;hijo de puta&quot;).
+<span class="fc" id="L71">        t = t.replaceAll(&quot;(?&lt;=(?&lt;![a-z])[a-z])[.\\-_*]+(?=[a-z](?![a-z]))&quot;, &quot;&quot;);</span>
+<span class="fc" id="L72">        t = ESPACIOS.matcher(NO_LETRAS.matcher(t).replaceAll(&quot; &quot;)).replaceAll(&quot; &quot;).strip();</span>
+        // Letras sueltas separadas por espacios se unen (&quot;t o n t o&quot; -&gt; &quot;tonto&quot;).
+        String anterior;
+        do {
+<span class="fc" id="L76">            anterior = t;</span>
+<span class="fc" id="L77">            t = LETRAS_SEPARADAS.matcher(t).replaceAll(&quot;$1&quot;);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        } while (!t.equals(anterior));</span>
+<span class="fc" id="L79">        return t;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

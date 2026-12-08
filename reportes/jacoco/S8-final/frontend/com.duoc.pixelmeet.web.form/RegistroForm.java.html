@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegistroForm.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.form</a> &gt; <span class="el_source">RegistroForm.java</span></div><h1>RegistroForm.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.form;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/**
+ * Datos del formulario de registro (validados con Bean Validation). Nombre, correo y confirmacion vienen de
+ * {@link CuentaForm}; aqui la contrasena es obligatoria.
+ */
+<span class="fc" id="L11">public class RegistroForm extends CuentaForm {</span>
+
+    @NotBlank(message = &quot;La contraseña es obligatoria&quot;)
+    @Size(min = 8, max = 64, message = &quot;La contraseña debe tener entre 8 y 64 caracteres&quot;)
+    @Pattern(regexp = &quot;^(?=.*[A-Za-z])(?=.*\\d).+$&quot;,
+             message = &quot;La contraseña debe incluir letras y números&quot;)
+    private String password;
+
+    @Override
+<span class="fc" id="L20">    public String getPassword() { return password; }</span>
+<span class="fc" id="L21">    public void setPassword(String password) { this.password = password; }</span>
+
+    @Override
+    @NotBlank(message = &quot;Confirma tu contraseña&quot;)
+<span class="fc" id="L25">    public String getConfirmarPassword() { return super.getConfirmarPassword(); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PixelMeetApiClient.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.client</a> &gt; <span class="el_source">PixelMeetApiClient.java</span></div><h1>PixelMeetApiClient.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.client;
+
+import com.duoc.pixelmeet.web.client.ApiDtos.ApiError;
+import com.duoc.pixelmeet.web.client.ApiDtos.Comentario;
+import com.duoc.pixelmeet.web.client.ApiDtos.ComentarioRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.CompartirRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.CompartirResultado;
+import com.duoc.pixelmeet.web.client.ApiDtos.Comunidad;
+import com.duoc.pixelmeet.web.client.ApiDtos.ComentarioModeracion;
+import com.duoc.pixelmeet.web.client.ApiDtos.DecisionRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.PanelModeracion;
+import com.duoc.pixelmeet.web.client.ApiDtos.ReporteRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.ReporteResultado;
+import com.duoc.pixelmeet.web.client.ApiDtos.Foto;
+import com.duoc.pixelmeet.web.client.ApiDtos.Media;
+import com.duoc.pixelmeet.web.client.ApiDtos.Valoracion;
+import com.duoc.pixelmeet.web.client.ApiDtos.ValoracionRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.VideoRequest;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import com.duoc.pixelmeet.web.client.ApiDtos.EventoDetalle;
+import com.duoc.pixelmeet.web.client.ApiDtos.EventoRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.EventoResumen;
+import com.duoc.pixelmeet.web.client.ApiDtos.Filtros;
+import com.duoc.pixelmeet.web.client.ApiDtos.Home;
+import com.duoc.pixelmeet.web.client.ApiDtos.LoginRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.LoginResponse;
+import com.duoc.pixelmeet.web.client.ApiDtos.Perfil;
+import com.duoc.pixelmeet.web.client.ApiDtos.PerfilRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.RegistroRequest;
+import com.duoc.pixelmeet.web.client.ApiDtos.Usuario;
+import com.duoc.pixelmeet.web.client.ApiDtos.UsuarioAdminRequest;
+import com.duoc.pixelmeet.web.config.ApiProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.DefaultUriBuilderFactory;
+import org.springframework.web.util.UriBuilder;
+
+import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+
+/**
+ * Cliente HTTP de la API de PixelMeet.
+ * El token JWT se recibe como parametro y se envia en el header Authorization: Bearer;
+ * nunca se entrega al navegador.
+ */
+@Component
+public class PixelMeetApiClient {
+
+<span class="fc" id="L65">    private static final Logger log = LoggerFactory.getLogger(PixelMeetApiClient.class);</span>
+    private static final String COOKIE_CSRF = &quot;XSRF-TOKEN&quot;;
+
+    private final RestClient http;
+
+<span class="fc" id="L70">    public PixelMeetApiClient(ApiProperties props) {</span>
+<span class="fc" id="L71">        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();</span>
+<span class="fc" id="L72">        factory.setConnectTimeout(props.connectTimeoutMs());</span>
+<span class="fc" id="L73">        factory.setReadTimeout(props.readTimeoutMs());</span>
+<span class="fc" id="L74">        DefaultUriBuilderFactory uris = new DefaultUriBuilderFactory(props.baseUrl());</span>
+<span class="fc" id="L75">        uris.setEncodingMode(DefaultUriBuilderFactory.EncodingMode.TEMPLATE_AND_VALUES);</span>
+<span class="fc" id="L76">        this.http = RestClient.builder()</span>
+<span class="fc" id="L77">                .uriBuilderFactory(uris)</span>
+<span class="fc" id="L78">                .requestFactory(factory)</span>
+<span class="fc" id="L79">                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)</span>
+<span class="fc" id="L80">                .build();</span>
+<span class="fc" id="L81">    }</span>
+
+    // ---------------- Publicas ----------------
+
+    public LoginResponse login(String username, String password) {
+<span class="fc" id="L86">        return ejecutar(conCsrf(http.post().uri(&quot;/api/auth/login&quot;)).contentType(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L87">                .body(new LoginRequest(username, password)), LoginResponse.class);</span>
+    }
+
+    public Usuario registrar(RegistroRequest req) {
+<span class="fc" id="L91">        return ejecutar(conCsrf(http.post().uri(&quot;/api/auth/registro&quot;)).contentType(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L92">                .body(req), Usuario.class);</span>
+    }
+
+    public Home home() {
+<span class="fc" id="L96">        return ejecutar(http.get().uri(&quot;/api/home&quot;), Home.class);</span>
+    }
+
+    public Filtros filtros() {
+<span class="fc" id="L100">        return ejecutar(http.get().uri(&quot;/api/eventos/filtros&quot;), Filtros.class);</span>
+    }
+
+    public List&lt;EventoResumen&gt; buscar(BusquedaForm f) {
+<span class="fc" id="L104">        Map&lt;String, Object&gt; filtros = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L105">        filtros.put(&quot;nombre&quot;, f.getNombre());</span>
+<span class="fc" id="L106">        filtros.put(&quot;videojuego&quot;, f.getVideojuego());</span>
+<span class="fc" id="L107">        filtros.put(&quot;tipo&quot;, f.getTipo());</span>
+<span class="fc" id="L108">        filtros.put(&quot;pais&quot;, f.getPais());</span>
+<span class="fc" id="L109">        filtros.put(&quot;ciudad&quot;, f.getCiudad());</span>
+<span class="fc" id="L110">        filtros.put(&quot;desde&quot;, f.getDesde());</span>
+<span class="fc" id="L111">        filtros.put(&quot;hasta&quot;, f.getHasta());</span>
+<span class="fc" id="L112">        filtros.put(&quot;modalidad&quot;, f.getModalidad());</span>
+<span class="fc" id="L113">        filtros.values().removeIf(Objects::isNull);</span>
+
+        // Cada valor va como variable de plantilla: se codifica completo (incluidos &amp; = + #),
+        // asi el usuario no puede inyectar parametros adicionales en la URL hacia la API.
+<span class="fc" id="L117">        Function&lt;UriBuilder, URI&gt; uri = b -&gt; {</span>
+<span class="fc" id="L118">            b.path(&quot;/api/eventos&quot;);</span>
+<span class="fc" id="L119">            filtros.keySet().forEach(k -&gt; b.queryParam(k, &quot;{&quot; + k + &quot;}&quot;));</span>
+<span class="fc" id="L120">            return b.build(filtros);</span>
+        };
+<span class="fc" id="L122">        return ejecutar(http.get().uri(uri), new ParameterizedTypeReference&lt;List&lt;EventoResumen&gt;&gt;() { });</span>
+    }
+
+    // ---------------- Privadas (requieren JWT) ----------------
+
+    public EventoDetalle detalle(long id, String token) {
+<span class="fc" id="L128">        return ejecutar(http.get().uri(&quot;/api/eventos/{id}&quot;, id).headers(h -&gt; h.setBearerAuth(token)),</span>
+                EventoDetalle.class);
+    }
+
+    public EventoDetalle publicarEvento(EventoRequest req, String token) {
+<span class="fc" id="L133">        return ejecutar(conCsrf(http.post().uri(&quot;/api/eventos&quot;)).headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L134">                .contentType(MediaType.APPLICATION_JSON).body(req), EventoDetalle.class);</span>
+    }
+
+    public Perfil perfil(String token) {
+<span class="fc" id="L138">        return ejecutar(http.get().uri(&quot;/api/perfil&quot;).headers(h -&gt; h.setBearerAuth(token)), Perfil.class);</span>
+    }
+
+    public Perfil actualizarPerfil(PerfilRequest req, String token) {
+<span class="fc" id="L142">        return ejecutar(conCsrf(http.put().uri(&quot;/api/perfil&quot;)).headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L143">                .contentType(MediaType.APPLICATION_JSON).body(req), Perfil.class);</span>
+    }
+
+    // ---------------- Comunidad (privadas) ----------------
+
+    public Comunidad comunidad(long eventoId, String token) {
+<span class="fc" id="L149">        return ejecutar(http.get().uri(&quot;/api/eventos/{id}/comunidad&quot;, eventoId)</span>
+<span class="fc" id="L150">                .headers(h -&gt; h.setBearerAuth(token)), Comunidad.class);</span>
+    }
+
+    /** Reenvia la foto a la API como multipart; la API valida firma, tamano y dimensiones. */
+    public Media subirFoto(long eventoId, byte[] datos, String nombreArchivo, String token) {
+<span class="fc" id="L155">        MultiValueMap&lt;String, Object&gt; partes = new LinkedMultiValueMap&lt;&gt;();</span>
+<span class="fc" id="L156">        partes.add(&quot;archivo&quot;, new ByteArrayResource(datos) {</span>
+            @Override
+            public String getFilename() {
+<span class="fc bfc" id="L159" title="All 4 branches covered.">                return nombreArchivo == null || nombreArchivo.isBlank() ? &quot;foto&quot; : nombreArchivo;</span>
+            }
+        });
+<span class="fc" id="L162">        return ejecutar(conCsrf(http.post().uri(&quot;/api/eventos/{id}/fotos&quot;, eventoId))</span>
+<span class="fc" id="L163">                .headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L164">                .contentType(MediaType.MULTIPART_FORM_DATA).body(partes), Media.class);</span>
+    }
+
+    public Media agregarVideo(long eventoId, String url, String token) {
+<span class="fc" id="L168">        return ejecutar(conCsrf(http.post().uri(&quot;/api/eventos/{id}/videos&quot;, eventoId))</span>
+<span class="fc" id="L169">                .headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L170">                .contentType(MediaType.APPLICATION_JSON).body(new VideoRequest(url)), Media.class);</span>
+    }
+
+    public void eliminarMedia(long eventoId, long mediaId, String token) {
+<span class="fc" id="L174">        ejecutar(conCsrf(http.method(HttpMethod.DELETE).uri(&quot;/api/eventos/{id}/media/{m}&quot;, eventoId, mediaId))</span>
+<span class="fc" id="L175">                .headers(h -&gt; h.setBearerAuth(token)), Void.class);</span>
+<span class="fc" id="L176">    }</span>
+
+    public Foto foto(long eventoId, long mediaId, String token) {
+<span class="fc" id="L179">        return ejecutar(http.get().uri(&quot;/api/eventos/{id}/media/{m}/contenido&quot;, eventoId, mediaId)</span>
+<span class="fc" id="L180">                .headers(h -&gt; h.setBearerAuth(token)), res -&gt; {</span>
+<span class="fc" id="L181">                    MediaType tipo = res.getHeaders().getContentType();</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">                    return new Foto(res.bodyTo(byte[].class), tipo == null ? null : tipo.toString());</span>
+                });
+    }
+
+    public Comentario comentar(long eventoId, String texto, String token) {
+<span class="fc" id="L187">        return ejecutar(conCsrf(http.post().uri(&quot;/api/eventos/{id}/comentarios&quot;, eventoId))</span>
+<span class="fc" id="L188">                .headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L189">                .contentType(MediaType.APPLICATION_JSON).body(new ComentarioRequest(texto)), Comentario.class);</span>
+    }
+
+    public ReporteResultado reportarComentario(long eventoId, long comentarioId, String motivo, String token) {
+<span class="fc" id="L193">        return ejecutar(conCsrf(http.post().uri(&quot;/api/eventos/{id}/comentarios/{c}/reportes&quot;, eventoId, comentarioId))</span>
+<span class="fc" id="L194">                .headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L195">                .contentType(MediaType.APPLICATION_JSON).body(new ReporteRequest(motivo)), ReporteResultado.class);</span>
+    }
+
+    // ---------------- Moderacion (solo ADMIN) ----------------
+
+    public PanelModeracion panelModeracion(String estado, String token) {
+<span class="fc" id="L201">        return ejecutar(http.get().uri(u -&gt; u.path(&quot;/api/admin/comentarios&quot;).queryParam(&quot;estado&quot;, &quot;{e}&quot;).build(estado))</span>
+<span class="fc" id="L202">                .headers(h -&gt; h.setBearerAuth(token)), PanelModeracion.class);</span>
+    }
+
+    public ComentarioModeracion aprobarComentario(long comentarioId, String motivo, String token) {
+<span class="fc" id="L206">        return ejecutar(conCsrf(http.post().uri(&quot;/api/admin/comentarios/{c}/aprobar&quot;, comentarioId))</span>
+<span class="fc" id="L207">                .headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L208">                .contentType(MediaType.APPLICATION_JSON).body(new DecisionRequest(motivo)), ComentarioModeracion.class);</span>
+    }
+
+    public ComentarioModeracion rechazarComentario(long comentarioId, String motivo, String token) {
+<span class="fc" id="L212">        return ejecutar(conCsrf(http.post().uri(&quot;/api/admin/comentarios/{c}/rechazar&quot;, comentarioId))</span>
+<span class="fc" id="L213">                .headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L214">                .contentType(MediaType.APPLICATION_JSON).body(new DecisionRequest(motivo)), ComentarioModeracion.class);</span>
+    }
+
+    public void eliminarComentario(long eventoId, long comentarioId, String token) {
+<span class="fc" id="L218">        ejecutar(conCsrf(http.method(HttpMethod.DELETE).uri(&quot;/api/eventos/{id}/comentarios/{c}&quot;, eventoId, comentarioId))</span>
+<span class="fc" id="L219">                .headers(h -&gt; h.setBearerAuth(token)), Void.class);</span>
+<span class="fc" id="L220">    }</span>
+
+    public Valoracion valorar(long eventoId, Integer estrellas, String token) {
+<span class="fc" id="L223">        return ejecutar(conCsrf(http.put().uri(&quot;/api/eventos/{id}/valoracion&quot;, eventoId))</span>
+<span class="fc" id="L224">                .headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L225">                .contentType(MediaType.APPLICATION_JSON).body(new ValoracionRequest(estrellas)), Valoracion.class);</span>
+    }
+
+    public CompartirResultado compartir(long eventoId, String canal, String mensaje, String token) {
+<span class="fc" id="L229">        return ejecutar(conCsrf(http.post().uri(&quot;/api/eventos/{id}/compartir&quot;, eventoId))</span>
+<span class="fc" id="L230">                .headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L231">                .contentType(MediaType.APPLICATION_JSON).body(new CompartirRequest(canal, mensaje)),</span>
+                CompartirResultado.class);
+    }
+
+    public List&lt;Usuario&gt; usuarios(String token) {
+<span class="fc" id="L236">        return ejecutar(http.get().uri(&quot;/api/admin/usuarios&quot;).headers(h -&gt; h.setBearerAuth(token)),</span>
+<span class="fc" id="L237">                new ParameterizedTypeReference&lt;List&lt;Usuario&gt;&gt;() { });</span>
+    }
+
+    public Usuario usuario(long id, String token) {
+<span class="fc" id="L241">        return ejecutar(http.get().uri(&quot;/api/admin/usuarios/{id}&quot;, id).headers(h -&gt; h.setBearerAuth(token)),</span>
+                Usuario.class);
+    }
+
+    public Usuario crearUsuario(UsuarioAdminRequest req, String token) {
+<span class="fc" id="L246">        return ejecutar(conCsrf(http.post().uri(&quot;/api/admin/usuarios&quot;)).headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L247">                .contentType(MediaType.APPLICATION_JSON).body(req), Usuario.class);</span>
+    }
+
+    public Usuario actualizarUsuario(long id, UsuarioAdminRequest req, String token) {
+<span class="fc" id="L251">        return ejecutar(conCsrf(http.put().uri(&quot;/api/admin/usuarios/{id}&quot;, id)).headers(h -&gt; h.setBearerAuth(token))</span>
+<span class="fc" id="L252">                .contentType(MediaType.APPLICATION_JSON).body(req), Usuario.class);</span>
+    }
+
+    public void eliminarUsuario(long id, String token) {
+<span class="fc" id="L256">        ejecutar(conCsrf(http.method(HttpMethod.DELETE).uri(&quot;/api/admin/usuarios/{id}&quot;, id))</span>
+<span class="fc" id="L257">                .headers(h -&gt; h.setBearerAuth(token)), Void.class);</span>
+<span class="fc" id="L258">    }</span>
+
+    // ---------------- Infraestructura ----------------
+
+    /**
+     * Pide un token CSRF a la API y lo agrega a la peticion en la cookie y en el header (double submit).
+     * Se pide uno nuevo en cada peticion que modifica datos, asi no se guarda estado entre usuarios.
+     */
+    private RestClient.RequestBodySpec conCsrf(RestClient.RequestBodySpec spec) {
+<span class="fc" id="L267">        TokenCsrf csrf = ejecutar(http.get().uri(&quot;/api/auth/csrf&quot;), res -&gt; {</span>
+<span class="fc" id="L268">            CsrfDto body = res.bodyTo(CsrfDto.class);</span>
+<span class="fc" id="L269">            String cookie = res.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE).stream()</span>
+<span class="fc" id="L270">                    .filter(c -&gt; c.startsWith(COOKIE_CSRF + &quot;=&quot;))</span>
+<span class="fc" id="L271">                    .map(c -&gt; c.split(&quot;;&quot;, 2)[0])</span>
+<span class="fc" id="L272">                    .findFirst().orElse(null);</span>
+<span class="fc" id="L273">            return new TokenCsrf(body, cookie);</span>
+        });
+<span class="fc bfc" id="L275" title="All 4 branches covered.">        if (csrf.dto() == null || csrf.cookie() == null) {</span>
+<span class="fc" id="L276">            throw new ApiException(ApiException.Tipo.NO_DISPONIBLE, &quot;El servicio no está disponible&quot;, Map.of());</span>
+        }
+<span class="fc" id="L278">        return spec.headers(h -&gt; {</span>
+<span class="fc" id="L279">            h.set(csrf.dto().header(), csrf.dto().token());</span>
+<span class="fc" id="L280">            h.add(HttpHeaders.COOKIE, csrf.cookie());</span>
+<span class="fc" id="L281">        });</span>
+    }
+
+<span class="fc" id="L284">    private record CsrfDto(String header, String token) {</span>
+    }
+
+<span class="fc" id="L287">    private record TokenCsrf(CsrfDto dto, String cookie) {</span>
+    }
+
+    private &lt;T&gt; T ejecutar(RestClient.RequestHeadersSpec&lt;?&gt; spec, Class&lt;T&gt; tipo) {
+<span class="fc" id="L291">        return ejecutar(spec, res -&gt; res.bodyTo(tipo));</span>
+    }
+
+    private &lt;T&gt; T ejecutar(RestClient.RequestHeadersSpec&lt;?&gt; spec, ParameterizedTypeReference&lt;T&gt; tipo) {
+<span class="fc" id="L295">        return ejecutar(spec, res -&gt; res.bodyTo(tipo));</span>
+    }
+
+    private interface Lector&lt;T&gt; {
+        T leer(RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse res) throws java.io.IOException;
+    }
+
+    private &lt;T&gt; T ejecutar(RestClient.RequestHeadersSpec&lt;?&gt; spec, Lector&lt;T&gt; lector) {
+        try {
+<span class="fc" id="L304">            return spec.exchange((req, res) -&gt; {</span>
+<span class="fc" id="L305">                HttpStatusCode status = res.getStatusCode();</span>
+<span class="fc bfc" id="L306" title="All 2 branches covered.">                if (status.is2xxSuccessful()) {</span>
+<span class="fc" id="L307">                    return lector.leer(res);</span>
+                }
+<span class="fc" id="L309">                throw traducir(status, leerError(res));</span>
+            });
+<span class="fc" id="L311">        } catch (ApiException ex) {</span>
+<span class="fc" id="L312">            throw ex;</span>
+<span class="fc" id="L313">        } catch (ResourceAccessException ex) {</span>
+<span class="fc" id="L314">            log.error(&quot;La API no responde: {}&quot;, ex.getMessage());</span>
+<span class="fc" id="L315">            throw new ApiException(ApiException.Tipo.NO_DISPONIBLE, &quot;El servicio no está disponible&quot;, ex);</span>
+<span class="fc" id="L316">        } catch (RestClientException ex) {</span>
+<span class="fc" id="L317">            log.error(&quot;Error al llamar a la API&quot;, ex);</span>
+<span class="fc" id="L318">            throw new ApiException(ApiException.Tipo.NO_DISPONIBLE, &quot;El servicio no está disponible&quot;, ex);</span>
+        }
+    }
+
+    private static ApiError leerError(RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse res) {
+        try {
+<span class="fc" id="L324">            return res.bodyTo(ApiError.class);</span>
+<span class="fc" id="L325">        } catch (Exception ex) {</span>
+<span class="fc" id="L326">            return null;</span>
+        }
+    }
+
+    private static ApiException traducir(HttpStatusCode status, ApiError err) {
+<span class="fc bfc" id="L331" title="All 4 branches covered.">        String mensaje = err != null &amp;&amp; err.mensaje() != null ? err.mensaje() : &quot;Error &quot; + status.value();</span>
+<span class="fc bfc" id="L332" title="All 6 branches covered.">        ApiException.Tipo tipo = switch (status.value()) {</span>
+<span class="fc" id="L333">            case 400, 409 -&gt; ApiException.Tipo.VALIDACION;</span>
+<span class="fc" id="L334">            case 401 -&gt; ApiException.Tipo.NO_AUTENTICADO;</span>
+<span class="fc" id="L335">            case 403 -&gt; ApiException.Tipo.PROHIBIDO;</span>
+<span class="fc" id="L336">            case 404 -&gt; ApiException.Tipo.NO_ENCONTRADO;</span>
+<span class="fc" id="L337">            case 429 -&gt; ApiException.Tipo.DEMASIADOS_INTENTOS;</span>
+<span class="fc" id="L338">            default -&gt; ApiException.Tipo.NO_DISPONIBLE;</span>
+<span class="fc" id="L339">        };</span>
+<span class="fc bfc" id="L340" title="All 2 branches covered.">        return new ApiException(tipo, mensaje, err == null ? null : err.campos());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

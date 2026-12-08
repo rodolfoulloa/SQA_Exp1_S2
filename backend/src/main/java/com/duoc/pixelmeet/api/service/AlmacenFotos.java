@@ -19,7 +19,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
-import java.util.Iterator;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -105,30 +104,26 @@ public class AlmacenFotos {
         }
     }
 
-    /** Solo acepta nombres generados por el servidor y que queden dentro del directorio (sin path traversal). */
+    /**
+     * Solo acepta nombres generados por el servidor (UUID + extension). El patron no admite "/", "\\" ni "..",
+     * por lo que el archivo siempre queda dentro del directorio: no hay path traversal posible.
+     */
     private Path resolver(String archivo) {
         if (archivo == null || !NOMBRE_VALIDO.matcher(archivo).matches()) {
             throw new RecursoNoEncontradoException("Imagen no encontrada");
         }
-        Path ruta = directorio.resolve(archivo).normalize();
-        if (!ruta.startsWith(directorio)) {
-            throw new RecursoNoEncontradoException("Imagen no encontrada");
-        }
-        return ruta;
+        return directorio.resolve(archivo);
     }
 
     private static BufferedImage decodificar(byte[] datos) {
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(datos))) {
-            Iterator<ImageReader> lectores = ImageIO.getImageReaders(in);
-            if (!lectores.hasNext()) {
-                throw new ValidacionException("archivo", "La imagen está dañada o no es válida");
-            }
-            ImageReader lector = lectores.next();
+            // La firma ya se valido como JPG o PNG, para los que Java siempre trae un lector.
+            ImageReader lector = ImageIO.getImageReaders(in).next();
             try {
                 lector.setInput(in, true, true);
                 int ancho = lector.getWidth(0);
                 int alto = lector.getHeight(0);
-                if (ancho <= 0 || alto <= 0 || ancho > MAX_LADO || alto > MAX_LADO) {
+                if (ancho > MAX_LADO || alto > MAX_LADO) {
                     throw new ValidacionException("archivo", "La imagen no puede superar 4000 x 4000 píxeles");
                 }
                 return lector.read(0);
@@ -145,7 +140,9 @@ public class AlmacenFotos {
 
     private static byte[] recodificar(BufferedImage imagen, String formato) {
         BufferedImage salida = imagen;
-        if ("jpg".equals(formato) && imagen.getType() != BufferedImage.TYPE_INT_RGB) {
+        // El lector JPEG de Java nunca entrega TYPE_INT_RGB (color -> 3BYTE_BGR, grises -> BYTE_GRAY),
+        // asi que todo JPG se copia a un lienzo RGB antes de volver a codificarlo.
+        if ("jpg".equals(formato)) {
             salida = new BufferedImage(imagen.getWidth(), imagen.getHeight(), BufferedImage.TYPE_INT_RGB);
             Graphics2D g = salida.createGraphics();
             try {

@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DataInitializer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.config</a> &gt; <span class="el_source">DataInitializer.java</span></div><h1>DataInitializer.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.config;
+
+import com.duoc.pixelmeet.api.model.Banner;
+import com.duoc.pixelmeet.api.model.Evento;
+import com.duoc.pixelmeet.api.model.Modalidad;
+import com.duoc.pixelmeet.api.model.Rol;
+import com.duoc.pixelmeet.api.model.Usuario;
+import com.duoc.pixelmeet.api.repository.BannerRepository;
+import com.duoc.pixelmeet.api.repository.EventoRepository;
+import com.duoc.pixelmeet.api.repository.RolRepository;
+import com.duoc.pixelmeet.api.repository.UsuarioRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * Carga los datos iniciales solo si las tablas estan vacias: roles, 3 usuarios de prueba,
+ * eventos y banners. Las contrasenas se guardan con BCrypt y pueden cambiarse por variables de entorno.
+ */
+@Component
+public class DataInitializer implements ApplicationRunner {
+
+<span class="fc" id="L31">    private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);</span>
+
+    private final RolRepository roles;
+    private final UsuarioRepository usuarios;
+    private final EventoRepository eventos;
+    private final BannerRepository banners;
+    private final PasswordEncoder encoder;
+    private final String adminPassword;
+    private final String gamerPassword;
+
+    public DataInitializer(RolRepository roles, UsuarioRepository usuarios, EventoRepository eventos,
+                           BannerRepository banners, PasswordEncoder encoder,
+                           @Value(&quot;${app.seed.admin-password:Admin123!}&quot;) String adminPassword,
+<span class="fc" id="L44">                           @Value(&quot;${app.seed.gamer-password:Gamer123!}&quot;) String gamerPassword) {</span>
+<span class="fc" id="L45">        this.roles = roles;</span>
+<span class="fc" id="L46">        this.usuarios = usuarios;</span>
+<span class="fc" id="L47">        this.eventos = eventos;</span>
+<span class="fc" id="L48">        this.banners = banners;</span>
+<span class="fc" id="L49">        this.encoder = encoder;</span>
+<span class="fc" id="L50">        this.adminPassword = adminPassword;</span>
+<span class="fc" id="L51">        this.gamerPassword = gamerPassword;</span>
+<span class="fc" id="L52">    }</span>
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+<span class="fc" id="L57">        Rol user = roles.findByNombre(Rol.USER).orElseGet(() -&gt; roles.save(new Rol(Rol.USER)));</span>
+<span class="fc" id="L58">        Rol admin = roles.findByNombre(Rol.ADMIN).orElseGet(() -&gt; roles.save(new Rol(Rol.ADMIN)));</span>
+
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (usuarios.count() == 0) {</span>
+<span class="fc" id="L61">            Usuario a = new Usuario(&quot;admin&quot;, &quot;admin@pixelmeet.cl&quot;, encoder.encode(adminPassword),</span>
+                    &quot;Administrador PixelMeet&quot;, &quot;admin&quot;);
+<span class="fc" id="L63">            a.agregarRol(user);</span>
+<span class="fc" id="L64">            a.agregarRol(admin);</span>
+<span class="fc" id="L65">            a.setAvatar(&quot;avatar-4&quot;);</span>
+
+<span class="fc" id="L67">            Usuario g1 = new Usuario(&quot;gamer1&quot;, &quot;gamer1@pixelmeet.cl&quot;, encoder.encode(gamerPassword),</span>
+                    &quot;Camila Rojas&quot;, &quot;camirojas&quot;);
+<span class="fc" id="L69">            g1.agregarRol(user);</span>
+<span class="fc" id="L70">            g1.setAvatar(&quot;avatar-2&quot;);</span>
+<span class="fc" id="L71">            g1.setJuegos(List.of(&quot;Valorant&quot;, &quot;League of Legends&quot;));</span>
+
+<span class="fc" id="L73">            Usuario g2 = new Usuario(&quot;gamer2&quot;, &quot;gamer2@pixelmeet.cl&quot;, encoder.encode(gamerPassword),</span>
+                    &quot;Diego Muñoz&quot;, &quot;diegomz&quot;);
+<span class="fc" id="L75">            g2.agregarRol(user);</span>
+<span class="fc" id="L76">            g2.setAvatar(&quot;avatar-3&quot;);</span>
+<span class="fc" id="L77">            g2.setJuegos(List.of(&quot;Street Fighter 6&quot;, &quot;Tekken 8&quot;));</span>
+
+<span class="fc" id="L79">            usuarios.saveAll(List.of(a, g1, g2));</span>
+<span class="fc" id="L80">            log.info(&quot;Usuarios iniciales creados: admin, gamer1, gamer2&quot;);</span>
+        }
+
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (eventos.count() == 0) {</span>
+            // Los eventos de ejemplo quedan publicados por el administrador.
+<span class="fc" id="L85">            Usuario publicador = usuarios.findByUsernameIgnoreCase(&quot;admin&quot;).orElse(null);</span>
+<span class="fc" id="L86">            List&lt;Evento&gt; iniciales = eventosIniciales();</span>
+<span class="fc" id="L87">            iniciales.forEach(e -&gt; e.publicadoPor(publicador));</span>
+<span class="fc" id="L88">            eventos.saveAll(iniciales);</span>
+<span class="fc" id="L89">            log.info(&quot;Eventos iniciales creados: {}&quot;, eventos.count());</span>
+        }
+
+        // Bases creadas antes de la semana 5: los eventos sin dueno quedan a cargo del administrador.
+<span class="fc" id="L93">        usuarios.findByUsernameIgnoreCase(&quot;admin&quot;).ifPresent(administrador -&gt; {</span>
+<span class="fc" id="L94">            List&lt;Evento&gt; sinDueno = eventos.findByPublicadoPorIsNull();</span>
+<span class="fc" id="L95">            sinDueno.forEach(e -&gt; e.publicadoPor(administrador));</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            if (!sinDueno.isEmpty()) {</span>
+<span class="fc" id="L97">                log.info(&quot;Eventos sin dueno asignados al administrador: {}&quot;, sinDueno.size());</span>
+            }
+<span class="fc" id="L99">        });</span>
+
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (banners.count() == 0) {</span>
+<span class="fc" id="L102">            banners.saveAll(List.of(</span>
+                    new Banner(&quot;NeoKeys&quot;, &quot;Teclados mecánicos con 15% de descuento para la comunidad PixelMeet.&quot;,
+                            &quot;Ver teclados&quot;, &quot;banner-neokeys.svg&quot;, 1),
+                    new Banner(&quot;ByteNet Fibra&quot;, &quot;Plan gamer 1 Gbps con ping bajo a servidores de Santiago.&quot;,
+                            &quot;Cotizar plan&quot;, &quot;banner-bytenet.svg&quot;, 2),
+                    new Banner(&quot;Respawn Café&quot;, &quot;Café, snacks y consolas libres. Muestra tu entrada y obtén 2x1.&quot;,
+                            &quot;Cómo llegar&quot;, &quot;banner-respawn.svg&quot;, 3)));
+        }
+<span class="fc" id="L110">    }</span>
+
+    private static LocalDateTime f(int anio, int mes, int dia, int hora, int min) {
+<span class="fc" id="L113">        return LocalDateTime.of(anio, mes, dia, hora, min);</span>
+    }
+
+    private static LocalDateTime hace(int dias) {
+<span class="fc" id="L117">        return LocalDateTime.now().minusDays(dias);</span>
+    }
+
+    private List&lt;Evento&gt; eventosIniciales() {
+<span class="fc" id="L121">        return List.of(</span>
+            new Evento(&quot;Copa Andina de Valorant&quot;, &quot;Valorant&quot;, &quot;Torneo&quot;, Modalidad.PRESENCIAL, &quot;Chile&quot;, &quot;Santiago&quot;,
+<span class="fc" id="L123">                    f(2026, 11, 21, 10, 0),</span>
+                    &quot;Torneo 5v5 con equipos de todo Chile y premio de $3.000.000.&quot;,
+                    &quot;La Copa Andina reúne a los mejores equipos amateur del país en un formato de doble eliminación. &quot;
+                            + &quot;Habrá casteo en vivo, zona de streaming y firma de autógrafos con jugadores profesionales.&quot;,
+                    &quot;Andes Esports&quot;,
+                    &quot;Equipos de 5 jugadores mayores de 16 años. Cuenta Riot con rango mínimo Oro. &quot;
+                            + &quot;Llevar periféricos propios; los PC los pone la organización.&quot;,
+                    &quot;Inscripción por equipo hasta el 15 de noviembre en el sitio de Andes Esports. &quot;
+                            + &quot;Cupos limitados a 32 equipos.&quot;,
+                    &quot;$20.000 por equipo&quot;)
+<span class="fc" id="L133">                    .ubicacion(&quot;Movistar Arena, Av. Beaucheff 1204, Santiago&quot;).cupos(32).interesados(1840)</span>
+<span class="fc" id="L134">                    .destacado(true).publicadoEn(hace(2))</span>
+<span class="fc" id="L135">                    .fotos(&quot;valorant-1.svg&quot;, &quot;valorant-2.svg&quot;, &quot;estadio-1.svg&quot;),</span>
+
+            new Evento(&quot;LAN Party Valparaíso 2026&quot;, &quot;Counter-Strike 2&quot;, &quot;LAN Party&quot;, Modalidad.PRESENCIAL, &quot;Chile&quot;,
+<span class="fc" id="L138">                    &quot;Valparaíso&quot;, f(2026, 11, 28, 9, 0),</span>
+                    &quot;48 horas de LAN con torneos de CS2, Rocket League y retro.&quot;,
+                    &quot;La LAN más grande de la Quinta Región vuelve con 300 puestos, red de 10 Gbps, &quot;
+                            + &quot;zona de descanso y torneos con premios en hardware.&quot;,
+                    &quot;Club Gamer Porteño&quot;,
+                    &quot;Traer PC o notebook, cable de red y audífonos. Mayores de 14 años &quot;
+                            + &quot;(menores de 18 con autorización firmada).&quot;,
+                    &quot;Venta de entradas en línea; el puesto se asigna por orden de llegada al confirmar el pago.&quot;,
+                    &quot;$15.000&quot;)
+<span class="fc" id="L147">                    .ubicacion(&quot;Centro de Eventos Duoc UC, Av. Brasil 2021, Valparaíso&quot;).cupos(300).interesados(960)</span>
+<span class="fc" id="L148">                    .publicadoEn(hace(5)).fotos(&quot;lan-1.svg&quot;, &quot;lan-2.svg&quot;, &quot;cs2-1.svg&quot;),</span>
+
+            new Evento(&quot;Clasificatorio online League of Legends Sur&quot;, &quot;League of Legends&quot;, &quot;Clasificatorio&quot;,
+<span class="fc" id="L151">                    Modalidad.ONLINE, &quot;Chile&quot;, &quot;Concepción&quot;, f(2026, 12, 5, 18, 0),</span>
+                    &quot;Clasificatorio abierto para la liga regional LoL Sur.&quot;,
+                    &quot;Fase de grupos online los fines de semana de diciembre. Los 4 mejores equipos clasifican a la &quot;
+                            + &quot;final presencial de enero en Concepción.&quot;,
+                    &quot;Liga Sur Gaming&quot;,
+                    &quot;Equipos de 5 titulares y 1 suplente, servidor LAS, nivel de invocador 30 o superior.&quot;,
+                    &quot;Registro del equipo en el formulario de Liga Sur Gaming; se envía el enlace de Discord al &quot;
+                            + &quot;confirmar.&quot;,
+                    &quot;Gratis&quot;)
+<span class="fc" id="L160">                    .enlaceAcceso(&quot;https://discord.gg/ligasur-ejemplo&quot;).cupos(128).interesados(2210)</span>
+<span class="fc" id="L161">                    .destacado(true).publicadoEn(hace(1)).fotos(&quot;lol-1.svg&quot;, &quot;lol-2.svg&quot;),</span>
+
+            new Evento(&quot;Smash Fest Santiago&quot;, &quot;Super Smash Bros.&quot;, &quot;Torneo&quot;, Modalidad.PRESENCIAL, &quot;Chile&quot;,
+<span class="fc" id="L164">                    &quot;Santiago&quot;, f(2026, 12, 12, 11, 0),</span>
+                    &quot;Torneo 1v1 de Smash Ultimate con side events de dobles.&quot;,
+                    &quot;Formato doble eliminación al mejor de 3 (top 8 al mejor de 5). Habrá zona libre para jugar &quot;
+                            + &quot;casual y venta de comida.&quot;,
+                    &quot;Smash Chile Comunidad&quot;,
+                    &quot;Traer control propio. Reglamento competitivo oficial de la comunidad.&quot;,
+                    &quot;Inscripción en start.gg hasta el 10 de diciembre o el mismo día si quedan cupos.&quot;,
+                    &quot;$8.000&quot;)
+<span class="fc" id="L172">                    .ubicacion(&quot;Centro Cultural GAM, Av. Libertador B. O'Higgins 227, Santiago&quot;).cupos(256)</span>
+<span class="fc" id="L173">                    .interesados(640).publicadoEn(hace(8)).fotos(&quot;smash-1.svg&quot;, &quot;torneo-1.svg&quot;),</span>
+
+            new Evento(&quot;Meetup Minecraft Builders&quot;, &quot;Minecraft&quot;, &quot;Meetup&quot;, Modalidad.ONLINE, &quot;Argentina&quot;,
+<span class="fc" id="L176">                    &quot;Buenos Aires&quot;, f(2026, 12, 13, 17, 0),</span>
+                    &quot;Encuentro online para mostrar construcciones y aprender redstone.&quot;,
+                    &quot;Charlas cortas de constructores latinoamericanos, concurso de construcción por equipos y &quot;
+                            + &quot;sorteo de cuentas premium.&quot;,
+                    &quot;Builders LATAM&quot;,
+                    &quot;Minecraft Java 1.21 o superior. Micrófono opcional.&quot;,
+                    &quot;Inscripción gratuita en el formulario del evento; la IP del servidor se envía por correo.&quot;,
+                    &quot;Gratis&quot;)
+<span class="fc" id="L184">                    .enlaceAcceso(&quot;https://twitch.tv/builderslatam-ejemplo&quot;).interesados(410)</span>
+<span class="fc" id="L185">                    .publicadoEn(hace(3)).fotos(&quot;minecraft-1.svg&quot;, &quot;minecraft-2.svg&quot;),</span>
+
+            new Evento(&quot;Fighting Games Night&quot;, &quot;Street Fighter 6&quot;, &quot;Torneo&quot;, Modalidad.PRESENCIAL, &quot;Chile&quot;,
+<span class="fc" id="L188">                    &quot;Viña del Mar&quot;, f(2026, 12, 19, 19, 0),</span>
+                    &quot;Torneo de SF6 y Tekken 8 con premios en dinero.&quot;,
+                    &quot;Noche de juegos de pelea con torneo principal de Street Fighter 6 y side de Tekken 8. &quot;
+                            + &quot;Transmisión en vivo con comentaristas.&quot;,
+                    &quot;FGC Quinta&quot;,
+                    &quot;Traer control o arcade stick. Mayores de 15 años.&quot;,
+                    &quot;Inscripción presencial hasta las 18:30 hrs o por adelantado en el Instagram del organizador.&quot;,
+                    &quot;$5.000&quot;)
+<span class="fc" id="L196">                    .ubicacion(&quot;Respawn Café, 5 Norte 650, Viña del Mar&quot;).cupos(64).interesados(380)</span>
+<span class="fc" id="L197">                    .publicadoEn(hace(12)).fotos(&quot;sf6-1.svg&quot;, &quot;torneo-1.svg&quot;),</span>
+
+            new Evento(&quot;GamerFest Lima&quot;, &quot;Varios&quot;, &quot;Convención&quot;, Modalidad.PRESENCIAL, &quot;Perú&quot;, &quot;Lima&quot;,
+<span class="fc" id="L200">                    f(2027, 1, 16, 10, 0),</span>
+                    &quot;Convención gamer con lanzamientos, cosplay y zona indie.&quot;,
+                    &quot;Dos días de actividades: stands de marcas, zona de juegos indie latinoamericanos, concurso &quot;
+                            + &quot;de cosplay y paneles con desarrolladores.&quot;,
+                    &quot;GamerFest Perú&quot;,
+                    &quot;Entrada general para mayores de 12 años; menores acompañados por un adulto.&quot;,
+                    &quot;Entradas en la boletería oficial del evento; descuento para grupos de 4 o más.&quot;,
+                    &quot;S/ 45&quot;)
+<span class="fc" id="L208">                    .ubicacion(&quot;Centro de Exposiciones Jockey, Lima&quot;).interesados(3150).destacado(true)</span>
+<span class="fc" id="L209">                    .publicadoEn(hace(20)).fotos(&quot;convencion-1.svg&quot;, &quot;cosplay-1.svg&quot;, &quot;estadio-1.svg&quot;),</span>
+
+            new Evento(&quot;Rocket League 2v2 Online Cup&quot;, &quot;Rocket League&quot;, &quot;Torneo&quot;, Modalidad.ONLINE, &quot;México&quot;,
+<span class="fc" id="L212">                    &quot;Ciudad de México&quot;, f(2027, 1, 23, 16, 0),</span>
+                    &quot;Copa online 2v2 abierta a toda Latinoamérica.&quot;,
+                    &quot;Formato suizo seguido de playoffs. Las finales se transmiten con casteo en español.&quot;,
+                    &quot;RL Latam League&quot;,
+                    &quot;Equipos de 2 jugadores, servidores SAM o NA Este, cuenta Epic vinculada.&quot;,
+                    &quot;Registro del equipo en el bracket online hasta 24 horas antes del inicio.&quot;,
+                    &quot;Gratis&quot;)
+<span class="fc" id="L219">                    .enlaceAcceso(&quot;https://youtube.com/@rllatam-ejemplo&quot;).cupos(256).interesados(720)</span>
+<span class="fc" id="L220">                    .publicadoEn(hace(4)).fotos(&quot;rocket-1.svg&quot;, &quot;torneo-1.svg&quot;),</span>
+
+            new Evento(&quot;Fortnite Creative Jam&quot;, &quot;Fortnite&quot;, &quot;Game Jam&quot;, Modalidad.ONLINE, &quot;Chile&quot;, &quot;Santiago&quot;,
+<span class="fc" id="L223">                    f(2027, 2, 6, 10, 0),</span>
+                    &quot;48 horas para crear un mapa en Fortnite Creative / UEFN.&quot;,
+                    &quot;Game jam para creadores de mapas. Un jurado evalúa jugabilidad, originalidad y tema; &quot;
+                            + &quot;los mapas ganadores se destacan en la comunidad.&quot;,
+                    &quot;Creadores Chile&quot;,
+                    &quot;Equipos de 1 a 3 personas, cuenta Epic y UEFN instalado.&quot;,
+                    &quot;Inscripción en el formulario de Creadores Chile; el tema se revela al iniciar.&quot;,
+                    &quot;Gratis&quot;)
+<span class="fc" id="L231">                    .enlaceAcceso(&quot;https://discord.gg/creadoreschile-ejemplo&quot;).interesados(290)</span>
+<span class="fc" id="L232">                    .publicadoEn(hace(0)).fotos(&quot;fortnite-1.svg&quot;, &quot;lan-2.svg&quot;),</span>
+
+            new Evento(&quot;Pokémon VGC Regional Concepción&quot;, &quot;Pokémon&quot;, &quot;Torneo&quot;, Modalidad.PRESENCIAL, &quot;Chile&quot;,
+<span class="fc" id="L235">                    &quot;Concepción&quot;, f(2027, 2, 20, 10, 0),</span>
+                    &quot;Regional de Pokémon Escarlata y Púrpura formato VGC.&quot;,
+                    &quot;Torneo por suizo con corte a top 8. Incluye categorías Junior, Senior y Master.&quot;,
+                    &quot;Liga Pokémon Biobío&quot;,
+                    &quot;Traer consola Nintendo Switch con el equipo registrado y Player ID.&quot;,
+                    &quot;Inscripción previa obligatoria en la plataforma de la liga.&quot;,
+                    &quot;$10.000&quot;)
+<span class="fc" id="L242">                    .ubicacion(&quot;Mall Plaza Trébol, Av. Jorge Alessandri 3177, Talcahuano&quot;).cupos(128)</span>
+<span class="fc" id="L243">                    .interesados(530).publicadoEn(hace(6)).fotos(&quot;pokemon-1.svg&quot;, &quot;torneo-1.svg&quot;),</span>
+
+            new Evento(&quot;EA FC Liga Universitaria&quot;, &quot;EA Sports FC&quot;, &quot;Liga&quot;, Modalidad.PRESENCIAL, &quot;Chile&quot;,
+<span class="fc" id="L246">                    &quot;Santiago&quot;, f(2027, 3, 13, 15, 0),</span>
+                    &quot;Fecha inaugural de la liga universitaria de EA Sports FC.&quot;,
+                    &quot;Representantes de distintas casas de estudio compiten en formato liga. &quot;
+                            + &quot;Esta fecha incluye la presentación de los equipos.&quot;,
+                    &quot;Deporte Electrónico Universitario&quot;,
+                    &quot;Ser alumno regular con credencial vigente. Jugar en PlayStation 5.&quot;,
+                    &quot;Inscripción a través de la dirección de deportes de cada institución.&quot;,
+                    &quot;Gratis&quot;)
+<span class="fc" id="L254">                    .ubicacion(&quot;Duoc UC Sede San Joaquín, Av. Vicuña Mackenna 4917, Santiago&quot;).cupos(40)</span>
+<span class="fc" id="L255">                    .interesados(860).publicadoEn(hace(9)).fotos(&quot;fc-1.svg&quot;, &quot;estadio-1.svg&quot;),</span>
+
+            new Evento(&quot;Tekken 8 Buenos Aires Showdown&quot;, &quot;Tekken 8&quot;, &quot;Torneo&quot;, Modalidad.PRESENCIAL, &quot;Argentina&quot;,
+<span class="fc" id="L258">                    &quot;Buenos Aires&quot;, f(2027, 4, 10, 12, 0),</span>
+                    &quot;Torneo internacional de Tekken 8 con invitados de la región.&quot;,
+                    &quot;Torneo abierto con invitados de Chile, Perú y Brasil. Incluye exhibiciones y side events.&quot;,
+                    &quot;Tekken Argentina&quot;,
+                    &quot;Traer control. Inscripción individual. Mayores de 16 años.&quot;,
+                    &quot;Inscripción en start.gg; cierre una semana antes del evento.&quot;,
+                    &quot;ARS 25.000&quot;)
+<span class="fc" id="L265">                    .ubicacion(&quot;Centro Costa Salguero, Buenos Aires&quot;).cupos(512).interesados(1210)</span>
+<span class="fc" id="L266">                    .publicadoEn(hace(15)).fotos(&quot;tekken-1.svg&quot;, &quot;torneo-1.svg&quot;, &quot;estadio-1.svg&quot;)</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -75,5 +75,6 @@ public record EventoRequest(
         Integer cupos) {
 
     /** Letras (con tildes), espacios, punto, apostrofe y guion. */
-    public static final String TEXTO_GEO = "^[\\p{L} .'-]+$";
+    /** Letras (con acentos compuestos o combinados), espacios, punto, guion y apostrofo recto o tipografico ("O’Higgins"). */
+    public static final String TEXTO_GEO = "^[\\p{L}\\p{M} .'\\u2019-]+$";
 }

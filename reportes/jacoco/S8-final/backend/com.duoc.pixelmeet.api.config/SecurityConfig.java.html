@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SecurityConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.config</a> &gt; <span class="el_source">SecurityConfig.java</span></div><h1>SecurityConfig.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.config;
+
+import com.duoc.pixelmeet.api.security.JsonSecurityHandlers;
+import com.duoc.pixelmeet.api.security.JwtAuthenticationFilter;
+import com.duoc.pixelmeet.api.security.JwtService;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.writers.CrossOriginEmbedderPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter;
+
+/**
+ * Seguridad de la API.
+ * &lt;ul&gt;
+ *   &lt;li&gt;Publicas: GET /api/auth/csrf, POST /api/auth/login, POST /api/auth/registro, GET /api/home,
+ *       GET /api/eventos y GET /api/eventos/filtros.&lt;/li&gt;
+ *   &lt;li&gt;Privadas (JWT): GET /api/eventos/{id}, POST /api/eventos, /api/auth/me y /api/perfil.&lt;/li&gt;
+ *   &lt;li&gt;Solo ADMIN: /api/admin/**.&lt;/li&gt;
+ *   &lt;li&gt;Todo lo demas se rechaza.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * CSRF activo en toda peticion que modifica datos (POST, PUT, DELETE...), con el patron &quot;double submit
+ * cookie&quot;: el cliente obtiene un token en GET /api/auth/csrf (cookie XSRF-TOKEN + valor en el cuerpo) y lo
+ * devuelve en la cookie y en el header X-XSRF-TOKEN. Un sitio externo no puede leer esa cookie ni
+ * agregar el header, por lo que no puede forjar peticiones. La API sigue siendo stateless.
+ */
+@Configuration
+@EnableWebSecurity
+<span class="fc" id="L43">public class SecurityConfig {</span>
+
+    @Bean
+    public SecurityFilterChain apiFilterChain(HttpSecurity http, JwtService jwtService,
+                                              UserDetailsService userDetailsService) throws Exception {
+<span class="fc" id="L48">        http</span>
+<span class="fc" id="L49">            .csrf(csrf -&gt; csrf</span>
+<span class="fc" id="L50">                .csrfTokenRepository(csrfTokenRepository())</span>
+                // Token sin enmascarar: el cliente es el servidor frontend, no un navegador (no aplica BREACH).
+<span class="fc" id="L52">                .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))</span>
+<span class="fc" id="L53">            .formLogin(AbstractHttpConfigurer::disable)</span>
+<span class="fc" id="L54">            .httpBasic(AbstractHttpConfigurer::disable)</span>
+<span class="fc" id="L55">            .logout(AbstractHttpConfigurer::disable)</span>
+<span class="fc" id="L56">            .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
+<span class="fc" id="L57">            .authorizeHttpRequests(auth -&gt; auth</span>
+<span class="fc" id="L58">                .requestMatchers(HttpMethod.POST, &quot;/api/auth/login&quot;, &quot;/api/auth/registro&quot;).permitAll()</span>
+<span class="fc" id="L59">                .requestMatchers(HttpMethod.GET, &quot;/api/home&quot;, &quot;/api/eventos&quot;, &quot;/api/eventos/filtros&quot;,</span>
+<span class="fc" id="L60">                        &quot;/api/auth/csrf&quot;).permitAll()</span>
+<span class="fc" id="L61">                .requestMatchers(&quot;/error&quot;).permitAll()</span>
+<span class="fc" id="L62">                .requestMatchers(&quot;/api/admin/**&quot;).hasRole(&quot;ADMIN&quot;)</span>
+<span class="fc" id="L63">                .requestMatchers(HttpMethod.GET, &quot;/api/eventos/*&quot;, &quot;/api/eventos/*/comunidad&quot;,</span>
+<span class="fc" id="L64">                        &quot;/api/eventos/*/media/*/contenido&quot;, &quot;/api/auth/me&quot;).hasAnyRole(&quot;USER&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L65">                .requestMatchers(HttpMethod.POST, &quot;/api/eventos&quot;, &quot;/api/eventos/*/fotos&quot;, &quot;/api/eventos/*/videos&quot;,</span>
+                        &quot;/api/eventos/*/comentarios&quot;, &quot;/api/eventos/*/comentarios/*/reportes&quot;,
+<span class="fc" id="L67">                        &quot;/api/eventos/*/compartir&quot;).hasAnyRole(&quot;USER&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L68">                .requestMatchers(HttpMethod.PUT, &quot;/api/eventos/*/valoracion&quot;).hasAnyRole(&quot;USER&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L69">                .requestMatchers(HttpMethod.DELETE, &quot;/api/eventos/*/media/*&quot;, &quot;/api/eventos/*/comentarios/*&quot;)</span>
+<span class="fc" id="L70">                    .hasAnyRole(&quot;USER&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L71">                .requestMatchers(&quot;/api/perfil&quot;).hasAnyRole(&quot;USER&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L72">                .anyRequest().denyAll()</span>
+            )
+<span class="fc" id="L74">            .exceptionHandling(ex -&gt; ex</span>
+<span class="fc" id="L75">                .authenticationEntryPoint(JsonSecurityHandlers.entryPoint())</span>
+<span class="fc" id="L76">                .accessDeniedHandler(JsonSecurityHandlers.accessDenied())</span>
+            )
+<span class="fc" id="L78">            .headers(h -&gt; h</span>
+<span class="fc" id="L79">                .contentSecurityPolicy(csp -&gt; csp.policyDirectives(&quot;default-src 'none'; frame-ancestors 'none'&quot;))</span>
+<span class="fc" id="L80">                .frameOptions(f -&gt; f.deny())</span>
+                // Aislamiento entre origenes (ZAP: Cross-Origin-*-Policy, mitigacion de Spectre)
+<span class="fc" id="L82">                .crossOriginOpenerPolicy(coop -&gt; coop.policy(</span>
+                        CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))
+<span class="fc" id="L84">                .crossOriginEmbedderPolicy(coep -&gt; coep.policy(</span>
+                        CrossOriginEmbedderPolicyHeaderWriter.CrossOriginEmbedderPolicy.REQUIRE_CORP))
+<span class="fc" id="L86">                .crossOriginResourcePolicy(corp -&gt; corp.policy(</span>
+                        CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy.SAME_ORIGIN))
+            )
+<span class="fc" id="L89">            .addFilterBefore(new JwtAuthenticationFilter(jwtService, userDetailsService),</span>
+                    UsernamePasswordAuthenticationFilter.class);
+<span class="fc" id="L91">        return http.build();</span>
+    }
+
+    /** Token CSRF en cookie (no en sesion, la API es stateless). HttpOnly, Secure y SameSite=Strict. */
+    static CookieCsrfTokenRepository csrfTokenRepository() {
+<span class="fc" id="L96">        CookieCsrfTokenRepository repo = new CookieCsrfTokenRepository();</span>
+<span class="fc" id="L97">        repo.setCookieCustomizer(c -&gt; c.httpOnly(true).secure(true).sameSite(&quot;Strict&quot;));</span>
+<span class="fc" id="L98">        return repo;</span>
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
+                                                       PasswordEncoder passwordEncoder) {
+<span class="fc" id="L104">        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);</span>
+<span class="fc" id="L105">        provider.setPasswordEncoder(passwordEncoder);</span>
+<span class="fc" id="L106">        return new ProviderManager(provider);</span>
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+<span class="fc" id="L111">        return new BCryptPasswordEncoder(12);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,23 +1,14 @@
 package com.duoc.pixelmeet.web.form;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Datos del formulario de registro (validados con Bean Validation).
+ * Datos del formulario de registro (validados con Bean Validation). Nombre, correo y confirmacion vienen de
+ * {@link CuentaForm}; aqui la contrasena es obligatoria.
  */
-public class RegistroForm {
-
-    @NotBlank(message = "El nombre es obligatorio")
-    @Size(max = 60, message = "El nombre no puede superar 60 caracteres")
-    private String nombre;
-
-    @NotBlank(message = "El correo es obligatorio")
-    @Email(message = "Ingresa un correo válido")
-    @Size(max = 100, message = "El correo no puede superar 100 caracteres")
-    private String correo;
+public class RegistroForm extends CuentaForm {
 
     @NotBlank(message = "La contraseña es obligatoria")
     @Size(min = 8, max = 64, message = "La contraseña debe tener entre 8 y 64 caracteres")
@@ -25,18 +16,11 @@ public class RegistroForm {
              message = "La contraseña debe incluir letras y números")
     private String password;
 
-    @NotBlank(message = "Confirma tu contraseña")
-    private String confirmarPassword;
-
-    public String getNombre() { return nombre; }
-    public void setNombre(String nombre) { this.nombre = nombre; }
-
-    public String getCorreo() { return correo; }
-    public void setCorreo(String correo) { this.correo = correo; }
-
+    @Override
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
 
-    public String getConfirmarPassword() { return confirmarPassword; }
-    public void setConfirmarPassword(String confirmarPassword) { this.confirmarPassword = confirmarPassword; }
+    @Override
+    @NotBlank(message = "Confirma tu contraseña")
+    public String getConfirmarPassword() { return super.getConfirmarPassword(); }
 }

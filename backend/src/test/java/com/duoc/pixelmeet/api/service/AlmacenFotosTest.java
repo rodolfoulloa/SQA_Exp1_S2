@@ -5,21 +5,30 @@ import com.duoc.pixelmeet.api.exception.ValidacionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.awt.image.RenderedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 /** Valida el guardado seguro de fotos: formato por firma, limites, recodificacion y nombres sin path traversal. */
@@ -161,6 +170,71 @@ class AlmacenFotosTest {
     }
 
     @Test
+    void imagenMasAltaQue4000PixelesTambienSeRechaza() throws Exception {
+        // Arrange: el ancho es valido, solo el alto excede el limite.
+        MockMultipartFile alta = archivo(imagen(1, AlmacenFotos.MAX_LADO + 1, BufferedImage.TYPE_BYTE_GRAY, "png"));
+
+        // Act
+        Throwable ex = catchThrowable(() -> almacen.guardar(alta));
+
+        // Assert
+        assertCampoArchivo(ex, "La imagen no puede superar 4000 x 4000 píxeles");
+        assertThat(archivosGuardados()).isEmpty();
+    }
+
+    @Test
+    void jpgEnEscalaDeGrisesSeConvierteARgbAlRecodificar() throws Exception {
+        // Arrange: un JPG en grises se decodifica como TYPE_BYTE_GRAY, distinto de RGB.
+        MockMultipartFile gris = archivo(imagen(8, 6, BufferedImage.TYPE_BYTE_GRAY, "jpg"));
+
+        // Act
+        AlmacenFotos.FotoGuardada guardada = almacen.guardar(gris);
+
+        // Assert
+        assertThat(guardada.contentType()).isEqualTo("image/jpeg");
+        BufferedImage leida = ImageIO.read(new ByteArrayInputStream(almacen.leer(guardada.archivo())));
+        assertThat(leida.getWidth()).isEqualTo(8);
+        assertThat(leida.getHeight()).isEqualTo(6);
+        assertThat(leida.getColorModel().getNumComponents()).isEqualTo(3);
+    }
+
+    @Test
+    void siNoHayEscritorParaRecodificarSeRechazaSinGuardarNada() throws Exception {
+        // Arrange: ImageIO real salvo write, que informa que no pudo codificar la imagen.
+        MockMultipartFile png = archivo(imagen(5, 5, BufferedImage.TYPE_INT_ARGB, "png"));
+        Throwable ex;
+        try (MockedStatic<ImageIO> io = mockStatic(ImageIO.class, CALLS_REAL_METHODS)) {
+            io.when(() -> ImageIO.write(any(RenderedImage.class), anyString(), any(OutputStream.class)))
+                    .thenReturn(false);
+
+            // Act
+            ex = catchThrowable(() -> almacen.guardar(png));
+        }
+
+        // Assert
+        assertCampoArchivo(ex, "La imagen está dañada o no es válida");
+        assertThat(archivosGuardados()).isEmpty();
+    }
+
+    @Test
+    void errorDeEscrituraAlRecodificarSeRechazaSinGuardarNada() throws Exception {
+        // Arrange: ImageIO real salvo write, que falla con un error de E/S durante la recodificacion.
+        MockMultipartFile jpg = archivo(imagen(5, 5, BufferedImage.TYPE_INT_RGB, "jpg"));
+        Throwable ex;
+        try (MockedStatic<ImageIO> io = mockStatic(ImageIO.class, CALLS_REAL_METHODS)) {
+            io.when(() -> ImageIO.write(any(RenderedImage.class), anyString(), any(OutputStream.class)))
+                    .thenThrow(new IOException("codificador"));
+
+            // Act
+            ex = catchThrowable(() -> almacen.guardar(jpg));
+        }
+
+        // Assert
+        assertCampoArchivo(ex, "La imagen está dañada o no es válida");
+        assertThat(archivosGuardados()).isEmpty();
+    }
+
+    @Test
     void siElDirectorioDesaparecioNoSePuedeGuardar() throws Exception {
         // Arrange
         Path sub = temporal.resolve("sub");
@@ -233,6 +307,12 @@ class AlmacenFotosTest {
         assertThatThrownBy(() -> almacen.eliminar(nombre))
                 .isInstanceOf(UncheckedIOException.class)
                 .hasMessage("No se pudo eliminar la imagen");
+    }
+
+    private List<Path> archivosGuardados() throws IOException {
+        try (Stream<Path> archivos = Files.list(temporal)) {
+            return archivos.toList();
+        }
     }
 
     private static Throwable catchThrowable(org.assertj.core.api.ThrowableAssert.ThrowingCallable accion) {

@@ -74,4 +74,21 @@ class EventoRequestTest {
         assertThat(valido).isTrue();
         assertThat("Santiago<script>".matches(EventoRequest.TEXTO_GEO)).isFalse();
     }
+
+    /** Sin sesgo por teclado o idioma: apostrofo tipografico y acentos combinados son nombres de lugar validos. */
+    @Test
+    void elPatronGeograficoAceptaApostrofoTipograficoYAcentosCombinados() {
+        // Arrange
+        String region = "Libertador General Bernardo O’Higgins";
+        String ciudad = "Conceptión";
+
+        // Act
+        boolean regionValida = region.matches(EventoRequest.TEXTO_GEO);
+        boolean ciudadValida = ciudad.matches(EventoRequest.TEXTO_GEO);
+
+        // Assert
+        assertThat(regionValida).isTrue();
+        assertThat(ciudadValida).isTrue();
+        assertThat("Santiago 123".matches(EventoRequest.TEXTO_GEO)).isFalse();
+    }
 }

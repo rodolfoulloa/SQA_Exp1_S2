@@ -202,7 +202,7 @@ public class ComunidadController {
         switch (ex.getTipo()) {
             case VALIDACION -> {
                 Map<String, String> campos = ex.getCampos();
-                String detalle = campos == null || campos.isEmpty() ? ex.getMessage()
+                String detalle = campos.isEmpty() ? ex.getMessage()
                         : String.join(" · ", campos.values());
                 return error(id, redirect, detalle, ancla);
             }

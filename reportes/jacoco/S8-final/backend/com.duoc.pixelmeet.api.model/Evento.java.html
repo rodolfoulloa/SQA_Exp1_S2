@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Evento.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.model</a> &gt; <span class="el_source">Evento.java</span></div><h1>Evento.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.model;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Evento gamer publicado en PixelMeet. */
+@Entity
+@Table(name = &quot;eventos&quot;)
+public class Evento {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 120)
+    private String nombre;
+
+    @Column(nullable = false, length = 60)
+    private String videojuego;
+
+    /** Tipo o categoria: Torneo, LAN Party, Convencion, Meetup, etc. */
+    @Column(nullable = false, length = 40)
+    private String tipo;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 15)
+    private Modalidad modalidad;
+
+    @Column(nullable = false, length = 60)
+    private String pais;
+
+    /** Ciudad del evento; en los eventos online es la ciudad del organizador. */
+    @Column(nullable = false, length = 60)
+    private String ciudad;
+
+    @Column(nullable = false)
+    private LocalDateTime fechaHora;
+
+    @Column(nullable = false, length = 200)
+    private String resumen;
+
+    @Column(nullable = false, length = 3000)
+    private String descripcion;
+
+    /** Direccion fisica (eventos presenciales). */
+    @Column(length = 200)
+    private String ubicacion;
+
+    /** Enlace de transmision o sala (eventos online). */
+    @Column(length = 300)
+    private String enlaceAcceso;
+
+    @Column(nullable = false, length = 120)
+    private String organizador;
+
+    @Column(nullable = false, length = 1000)
+    private String requisitos;
+
+    @Column(nullable = false, length = 1000)
+    private String inscripcion;
+
+    @Column(nullable = false, length = 40)
+    private String precio;
+
+    private Integer cupos;
+
+    /** Personas interesadas; se usa para ordenar los eventos populares. */
+    private int interesados;
+
+    private boolean destacado;
+
+    @Column(nullable = false)
+    private LocalDateTime publicadoEn;
+
+    /** Usuario que publico el evento: solo el o un ADMIN pueden agregarle fotos y videos. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;publicado_por_id&quot;)
+    private Usuario publicadoPor;
+
+    /** Nombres de archivo de las fotografias (servidas por el frontend). */
+<span class="fc" id="L97">    @ElementCollection(fetch = FetchType.EAGER)</span>
+    @CollectionTable(name = &quot;evento_fotos&quot;, joinColumns = @JoinColumn(name = &quot;evento_id&quot;))
+    @OrderColumn(name = &quot;orden&quot;)
+    @Column(name = &quot;foto&quot;, length = 120)
+    private List&lt;String&gt; fotos = new ArrayList&lt;&gt;();
+
+<span class="fc" id="L103">    protected Evento() {</span>
+<span class="fc" id="L104">    }</span>
+
+    public Evento(String nombre, String videojuego, String tipo, Modalidad modalidad, String pais, String ciudad,
+                  LocalDateTime fechaHora, String resumen, String descripcion, String organizador,
+<span class="fc" id="L108">                  String requisitos, String inscripcion, String precio) {</span>
+<span class="fc" id="L109">        this.nombre = nombre;</span>
+<span class="fc" id="L110">        this.videojuego = videojuego;</span>
+<span class="fc" id="L111">        this.tipo = tipo;</span>
+<span class="fc" id="L112">        this.modalidad = modalidad;</span>
+<span class="fc" id="L113">        this.pais = pais;</span>
+<span class="fc" id="L114">        this.ciudad = ciudad;</span>
+<span class="fc" id="L115">        this.fechaHora = fechaHora;</span>
+<span class="fc" id="L116">        this.resumen = resumen;</span>
+<span class="fc" id="L117">        this.descripcion = descripcion;</span>
+<span class="fc" id="L118">        this.organizador = organizador;</span>
+<span class="fc" id="L119">        this.requisitos = requisitos;</span>
+<span class="fc" id="L120">        this.inscripcion = inscripcion;</span>
+<span class="fc" id="L121">        this.precio = precio;</span>
+<span class="fc" id="L122">        this.publicadoEn = LocalDateTime.now();</span>
+<span class="fc" id="L123">    }</span>
+
+<span class="fc" id="L125">    public Long getId() { return id; }</span>
+<span class="fc" id="L126">    public String getNombre() { return nombre; }</span>
+<span class="fc" id="L127">    public String getVideojuego() { return videojuego; }</span>
+<span class="fc" id="L128">    public String getTipo() { return tipo; }</span>
+<span class="fc" id="L129">    public Modalidad getModalidad() { return modalidad; }</span>
+<span class="fc" id="L130">    public String getPais() { return pais; }</span>
+<span class="fc" id="L131">    public String getCiudad() { return ciudad; }</span>
+<span class="fc" id="L132">    public LocalDateTime getFechaHora() { return fechaHora; }</span>
+<span class="fc" id="L133">    public String getResumen() { return resumen; }</span>
+<span class="fc" id="L134">    public String getDescripcion() { return descripcion; }</span>
+<span class="fc" id="L135">    public String getUbicacion() { return ubicacion; }</span>
+<span class="fc" id="L136">    public String getEnlaceAcceso() { return enlaceAcceso; }</span>
+<span class="fc" id="L137">    public String getOrganizador() { return organizador; }</span>
+<span class="fc" id="L138">    public String getRequisitos() { return requisitos; }</span>
+<span class="fc" id="L139">    public String getInscripcion() { return inscripcion; }</span>
+<span class="fc" id="L140">    public String getPrecio() { return precio; }</span>
+<span class="fc" id="L141">    public Integer getCupos() { return cupos; }</span>
+<span class="fc" id="L142">    public int getInteresados() { return interesados; }</span>
+<span class="fc" id="L143">    public boolean isDestacado() { return destacado; }</span>
+<span class="fc" id="L144">    public LocalDateTime getPublicadoEn() { return publicadoEn; }</span>
+<span class="fc" id="L145">    public List&lt;String&gt; getFotos() { return fotos; }</span>
+<span class="fc" id="L146">    public Usuario getPublicadoPor() { return publicadoPor; }</span>
+
+    // Setters &quot;fluidos&quot; usados por el cargador de datos iniciales.
+<span class="fc" id="L149">    public Evento ubicacion(String ubicacion) { this.ubicacion = ubicacion; return this; }</span>
+<span class="fc" id="L150">    public Evento enlaceAcceso(String enlaceAcceso) { this.enlaceAcceso = enlaceAcceso; return this; }</span>
+<span class="fc" id="L151">    public Evento cupos(Integer cupos) { this.cupos = cupos; return this; }</span>
+<span class="fc" id="L152">    public Evento interesados(int interesados) { this.interesados = interesados; return this; }</span>
+<span class="fc" id="L153">    public Evento destacado(boolean destacado) { this.destacado = destacado; return this; }</span>
+<span class="fc" id="L154">    public Evento publicadoEn(LocalDateTime publicadoEn) { this.publicadoEn = publicadoEn; return this; }</span>
+<span class="fc" id="L155">    public Evento publicadoPor(Usuario usuario) { this.publicadoPor = usuario; return this; }</span>
+<span class="fc" id="L156">    public Evento fotos(String... fotos) { this.fotos = new ArrayList&lt;&gt;(List.of(fotos)); return this; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

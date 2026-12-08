@@ -314,9 +314,6 @@ public class PixelMeetApiClient {
             log.error("La API no responde: {}", ex.getMessage());
             throw new ApiException(ApiException.Tipo.NO_DISPONIBLE, "El servicio no está disponible", ex);
         } catch (RestClientException ex) {
-            if (ex.getCause() instanceof ApiException api) {
-                throw api;
-            }
             log.error("Error al llamar a la API", ex);
             throw new ApiException(ApiException.Tipo.NO_DISPONIBLE, "El servicio no está disponible", ex);
         }

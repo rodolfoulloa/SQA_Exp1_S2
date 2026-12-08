@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CuentaForm.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.form</a> &gt; <span class="el_source">CuentaForm.java</span></div><h1>CuentaForm.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.form;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/**
+ * Datos comunes de los formularios de cuenta (registro y gestion de usuarios): nombre, correo y confirmacion de la
+ * contrasena. Las reglas son las mismas que valida la API, para que el usuario vea el error antes de enviarlo.
+ */
+<span class="fc" id="L12">public abstract class CuentaForm {</span>
+
+    @NotBlank(message = &quot;El nombre es obligatorio&quot;)
+    @Size(min = 2, max = 60, message = &quot;El nombre debe tener entre 2 y 60 caracteres&quot;)
+    // Misma regla que la API. \p{M}: marcas diacriticas combinadas (por ejemplo &quot;e&quot; + dieresis escrita aparte);
+    // ’: apostrofo tipografico que insertan los teclados de iOS y Android (&quot;O’Brien&quot;).
+    @Pattern(regexp = &quot;^[\\p{L}\\p{M} .'\\u2019-]*$&quot;, message = &quot;El nombre solo puede tener letras y espacios&quot;)
+    private String nombre;
+
+    @NotBlank(message = &quot;El correo es obligatorio&quot;)
+    @Email(message = &quot;Ingresa un correo válido&quot;)
+    @Size(max = 100, message = &quot;El correo no puede superar 100 caracteres&quot;)
+    private String correo;
+
+<span class="fc" id="L26">    private String confirmarPassword = &quot;&quot;;</span>
+
+    /** La contrasena la define cada formulario, porque sus reglas cambian (obligatoria u opcional). */
+    public abstract String getPassword();
+
+    /** true si la contrasena escrita y su confirmacion no coinciden. */
+    public boolean confirmacionNoCoincide() {
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        String p = getPassword() == null ? &quot;&quot; : getPassword();</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        String c = confirmarPassword == null ? &quot;&quot; : confirmarPassword;</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        return !p.equals(c);</span>
+    }
+
+<span class="fc" id="L38">    public String getNombre() { return nombre; }</span>
+<span class="fc" id="L39">    public void setNombre(String nombre) { this.nombre = nombre; }</span>
+
+<span class="fc" id="L41">    public String getCorreo() { return correo; }</span>
+<span class="fc" id="L42">    public void setCorreo(String correo) { this.correo = correo; }</span>
+
+<span class="fc" id="L44">    public String getConfirmarPassword() { return confirmarPassword; }</span>
+<span class="fc" id="L45">    public void setConfirmarPassword(String confirmarPassword) { this.confirmarPassword = confirmarPassword; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -63,4 +63,24 @@ class UsuarioAdminRequestTest {
             assertThat(erroresDebil).extracting(v -> v.getPropertyPath().toString()).containsExactly("password");
         }
     }
+
+    @Test
+    void nombreAceptaApostrofeTipograficoYAcentosCombinadosPeroNoSimbolos() {
+        try (ValidatorFactory fabrica = Validation.buildDefaultValidatorFactory()) {
+            // Arrange
+            UsuarioAdminRequest apostrofe = new UsuarioAdminRequest("Seo-yeon O’Brien", "seo@correo.cl", "", false, true);
+            UsuarioAdminRequest combinado = new UsuarioAdminRequest("Zoë Müller", "zoe@correo.cl", "", false, true);
+            UsuarioAdminRequest simbolos = new UsuarioAdminRequest("<script>", "x@correo.cl", "", false, true);
+
+            // Act
+            Set<ConstraintViolation<UsuarioAdminRequest>> erroresApostrofe = fabrica.getValidator().validate(apostrofe);
+            Set<ConstraintViolation<UsuarioAdminRequest>> erroresCombinado = fabrica.getValidator().validate(combinado);
+            Set<ConstraintViolation<UsuarioAdminRequest>> erroresSimbolos = fabrica.getValidator().validate(simbolos);
+
+            // Assert
+            assertThat(erroresApostrofe).isEmpty();
+            assertThat(erroresCombinado).isEmpty();
+            assertThat(erroresSimbolos).extracting(v -> v.getPropertyPath().toString()).containsExactly("nombre");
+        }
+    }
 }

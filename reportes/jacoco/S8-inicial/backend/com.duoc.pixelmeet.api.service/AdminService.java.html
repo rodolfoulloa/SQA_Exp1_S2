@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-api</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.api.service</a> &gt; <span class="el_source">AdminService.java</span></div><h1>AdminService.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.api.service;
+
+import com.duoc.pixelmeet.api.dto.UsuarioAdminRequest;
+import com.duoc.pixelmeet.api.dto.UsuarioDto;
+import com.duoc.pixelmeet.api.exception.ConflictoException;
+import com.duoc.pixelmeet.api.exception.RecursoNoEncontradoException;
+import com.duoc.pixelmeet.api.exception.ValidacionException;
+import com.duoc.pixelmeet.api.model.Rol;
+import com.duoc.pixelmeet.api.model.Usuario;
+import com.duoc.pixelmeet.api.repository.ComentarioRepository;
+import com.duoc.pixelmeet.api.repository.CompartidoRepository;
+import com.duoc.pixelmeet.api.repository.EventoRepository;
+import com.duoc.pixelmeet.api.repository.MediaEventoRepository;
+import com.duoc.pixelmeet.api.repository.ReporteComentarioRepository;
+import com.duoc.pixelmeet.api.repository.RolRepository;
+import com.duoc.pixelmeet.api.repository.UsuarioRepository;
+import com.duoc.pixelmeet.api.repository.ValoracionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * [Solo ADMIN] Gestion de usuarios y administradores del sitio.
+ * &lt;p&gt;
+ * Reglas de seguridad:
+ * &lt;ul&gt;
+ *   &lt;li&gt;Un administrador no puede quitarse su propio rol ADMIN, desactivarse ni eliminarse.&lt;/li&gt;
+ *   &lt;li&gt;Siempre debe quedar al menos un administrador activo.&lt;/li&gt;
+ *   &lt;li&gt;Las contrasenas se validan y se guardan solo como hash BCrypt.&lt;/li&gt;
+ *   &lt;li&gt;Una cuenta con actividad (eventos, contenido, comentarios, reportes, valoraciones o compartidos) no se elimina:
+ *       se desactiva, para conservar la integridad y la trazabilidad de los datos.&lt;/li&gt;
+ *   &lt;li&gt;Cada cambio queda registrado en el log con el administrador que lo hizo.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+@Service
+public class AdminService {
+
+<span class="fc" id="L44">    private static final Logger log = LoggerFactory.getLogger(AdminService.class);</span>
+
+    private final UsuarioRepository usuarios;
+    private final RolRepository roles;
+    private final PasswordEncoder passwordEncoder;
+    private final AliasUsuarios alias;
+    private final EventoRepository eventos;
+    private final ComentarioRepository comentarios;
+    private final ValoracionRepository valoraciones;
+    private final CompartidoRepository compartidos;
+    private final MediaEventoRepository media;
+    private final ReporteComentarioRepository reportes;
+
+    public AdminService(UsuarioRepository usuarios, RolRepository roles, PasswordEncoder passwordEncoder,
+                        AliasUsuarios alias, EventoRepository eventos, ComentarioRepository comentarios,
+                        ValoracionRepository valoraciones, CompartidoRepository compartidos,
+<span class="fc" id="L60">                        MediaEventoRepository media, ReporteComentarioRepository reportes) {</span>
+<span class="fc" id="L61">        this.usuarios = usuarios;</span>
+<span class="fc" id="L62">        this.roles = roles;</span>
+<span class="fc" id="L63">        this.passwordEncoder = passwordEncoder;</span>
+<span class="fc" id="L64">        this.alias = alias;</span>
+<span class="fc" id="L65">        this.eventos = eventos;</span>
+<span class="fc" id="L66">        this.comentarios = comentarios;</span>
+<span class="fc" id="L67">        this.valoraciones = valoraciones;</span>
+<span class="fc" id="L68">        this.compartidos = compartidos;</span>
+<span class="fc" id="L69">        this.media = media;</span>
+<span class="fc" id="L70">        this.reportes = reportes;</span>
+<span class="fc" id="L71">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;UsuarioDto&gt; usuarios() {
+<span class="fc" id="L75">        return usuarios.findAll(Sort.by(&quot;id&quot;)).stream().map(UsuarioDto::desde).toList();</span>
+    }
+
+    @Transactional(readOnly = true)
+    public UsuarioDto usuario(Long id) {
+<span class="fc" id="L80">        return UsuarioDto.desde(buscar(id));</span>
+    }
+
+    @Transactional
+    public UsuarioDto crear(UsuarioAdminRequest req, String adminActual) {
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (!req.tienePassword()) {</span>
+<span class="fc" id="L86">            throw new ValidacionException(&quot;password&quot;, &quot;La contraseña es obligatoria&quot;);</span>
+        }
+<span class="fc" id="L88">        String correo = normalizar(req.correo());</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (usuarios.existsByUsernameIgnoreCaseOrEmailIgnoreCase(correo, correo)) {</span>
+<span class="fc" id="L90">            throw new ConflictoException(&quot;correo&quot;, &quot;El correo ya está registrado&quot;);</span>
+        }
+<span class="fc" id="L92">        Usuario u = new Usuario(correo, correo, passwordEncoder.encode(req.password()), req.nombre().trim(),</span>
+<span class="fc" id="L93">                alias.disponible(correo));</span>
+<span class="fc" id="L94">        u.setActivo(req.estaActivo());</span>
+<span class="fc" id="L95">        asignarRoles(u, req.admin());</span>
+<span class="fc" id="L96">        Usuario guardado = usuarios.save(u);</span>
+<span class="fc" id="L97">        log.info(&quot;Admin '{}' creó el usuario #{} ({}), admin={}&quot;, adminActual, guardado.getId(), correo,</span>
+<span class="fc" id="L98">                req.admin());</span>
+<span class="fc" id="L99">        return UsuarioDto.desde(guardado);</span>
+    }
+
+    @Transactional
+    public UsuarioDto actualizar(Long id, UsuarioAdminRequest req, String adminActual) {
+<span class="fc" id="L104">        Usuario u = buscar(id);</span>
+<span class="fc" id="L105">        String correo = normalizar(req.correo());</span>
+<span class="fc" id="L106">        usuarios.findFirstByUsernameIgnoreCaseOrEmailIgnoreCase(correo, correo)</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                .filter(otro -&gt; !otro.getId().equals(u.getId()))</span>
+<span class="fc" id="L108">                .ifPresent(otro -&gt; {</span>
+<span class="fc" id="L109">                    throw new ConflictoException(&quot;correo&quot;, &quot;El correo ya está registrado&quot;);</span>
+                });
+
+<span class="fc" id="L112">        boolean esUnoMismo = u.getUsername().equalsIgnoreCase(adminActual);</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">        if (esUnoMismo &amp;&amp; !req.admin()) {</span>
+<span class="fc" id="L114">            throw new ValidacionException(&quot;admin&quot;, &quot;No puedes quitarte tu propio rol de administrador&quot;);</span>
+        }
+<span class="fc bfc" id="L116" title="All 4 branches covered.">        if (esUnoMismo &amp;&amp; !req.estaActivo()) {</span>
+<span class="fc" id="L117">            throw new ValidacionException(&quot;activo&quot;, &quot;No puedes desactivar tu propia cuenta&quot;);</span>
+        }
+<span class="fc bfc" id="L119" title="All 6 branches covered.">        if (esAdminActivo(u) &amp;&amp; (!req.admin() || !req.estaActivo())) {</span>
+<span class="fc" id="L120">            exigirOtroAdministrador();</span>
+        }
+
+<span class="fc bfc" id="L123" title="All 4 branches covered.">        if (!esUnoMismo &amp;&amp; u.getUsername().equalsIgnoreCase(u.getEmail())) {</span>
+            // Las cuentas creadas con el correo inician sesion con el: se mantiene sincronizado.
+<span class="fc" id="L125">            u.setUsername(correo);</span>
+        }
+<span class="fc" id="L127">        u.setEmail(correo);</span>
+<span class="fc" id="L128">        u.setNombre(req.nombre().trim());</span>
+<span class="fc" id="L129">        u.setActivo(req.estaActivo());</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (req.tienePassword()) {</span>
+<span class="fc" id="L131">            u.setPassword(passwordEncoder.encode(req.password()));</span>
+        }
+<span class="fc" id="L133">        asignarRoles(u, req.admin());</span>
+<span class="fc" id="L134">        log.info(&quot;Admin '{}' actualizó el usuario #{} (admin={}, activo={}, cambioPassword={})&quot;, adminActual,</span>
+<span class="fc" id="L135">                u.getId(), req.admin(), req.estaActivo(), req.tienePassword());</span>
+<span class="fc" id="L136">        return UsuarioDto.desde(u);</span>
+    }
+
+    @Transactional
+    public void eliminar(Long id, String adminActual) {
+<span class="fc" id="L141">        Usuario u = buscar(id);</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        if (u.getUsername().equalsIgnoreCase(adminActual)) {</span>
+<span class="fc" id="L143">            throw new ValidacionException(&quot;usuario&quot;, &quot;No puedes eliminar tu propia cuenta&quot;);</span>
+        }
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        if (esAdminActivo(u)) {</span>
+<span class="fc" id="L146">            exigirOtroAdministrador();</span>
+        }
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        if (tieneActividad(u.getId())) {</span>
+<span class="fc" id="L149">            throw new ConflictoException(&quot;usuario&quot;,</span>
+                    &quot;El usuario tiene eventos, contenido o comentarios. Desactívalo en lugar de eliminarlo&quot;);
+        }
+<span class="fc" id="L152">        usuarios.delete(u);</span>
+<span class="fc" id="L153">        log.info(&quot;Admin '{}' eliminó el usuario #{} ({})&quot;, adminActual, u.getId(), u.getUsername());</span>
+<span class="fc" id="L154">    }</span>
+
+    private Usuario buscar(Long id) {
+<span class="fc" id="L157">        return usuarios.findById(id).orElseThrow(() -&gt; new RecursoNoEncontradoException(&quot;Usuario no encontrado&quot;));</span>
+    }
+
+    private void asignarRoles(Usuario u, boolean admin) {
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        if (!u.tieneRol(Rol.USER)) {</span>
+<span class="fc" id="L162">            u.agregarRol(roles.findByNombre(Rol.USER).orElseThrow());</span>
+        }
+<span class="fc bfc" id="L164" title="All 4 branches covered.">        if (admin &amp;&amp; !u.tieneRol(Rol.ADMIN)) {</span>
+<span class="fc" id="L165">            u.agregarRol(roles.findByNombre(Rol.ADMIN).orElseThrow());</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        } else if (!admin) {</span>
+<span class="fc" id="L167">            u.quitarRol(Rol.ADMIN);</span>
+        }
+<span class="fc" id="L169">    }</span>
+
+    private static boolean esAdminActivo(Usuario u) {
+<span class="fc bfc" id="L172" title="All 4 branches covered.">        return u.isActivo() &amp;&amp; u.tieneRol(Rol.ADMIN);</span>
+    }
+
+    private void exigirOtroAdministrador() {
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        if (usuarios.countByActivoTrueAndRoles_Nombre(Rol.ADMIN) &lt;= 1) {</span>
+<span class="fc" id="L177">            throw new ConflictoException(&quot;admin&quot;, &quot;Debe quedar al menos un administrador activo&quot;);</span>
+        }
+<span class="fc" id="L179">    }</span>
+
+    private boolean tieneActividad(Long usuarioId) {
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        return eventos.existsByPublicadoPorId(usuarioId)</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">                || media.existsBySubidoPorId(usuarioId)</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">                || comentarios.existsByAutorId(usuarioId)</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">                || valoraciones.existsByUsuarioId(usuarioId)</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">                || compartidos.existsByUsuarioId(usuarioId)</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">                || reportes.existsByUsuarioId(usuarioId);</span>
+    }
+
+    private static String normalizar(String correo) {
+<span class="fc" id="L191">        return correo.trim().toLowerCase(Locale.ROOT);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

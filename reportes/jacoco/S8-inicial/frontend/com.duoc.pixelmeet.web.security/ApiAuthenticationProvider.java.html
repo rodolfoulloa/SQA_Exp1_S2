@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiAuthenticationProvider.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pixelmeet-web</a> &gt; <a href="index.source.html" class="el_package">com.duoc.pixelmeet.web.security</a> &gt; <span class="el_source">ApiAuthenticationProvider.java</span></div><h1>ApiAuthenticationProvider.java</h1><pre class="source lang-java linenums">package com.duoc.pixelmeet.web.security;
+
+import com.duoc.pixelmeet.web.client.ApiDtos.LoginResponse;
+import com.duoc.pixelmeet.web.client.ApiException;
+import com.duoc.pixelmeet.web.client.PixelMeetApiClient;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.stereotype.Component;
+
+/**
+ * Autentica contra la API: envia usuario y clave a POST /api/auth/login y, si son correctos,
+ * construye la autenticacion con el JWT recibido y los roles del usuario.
+ */
+@Component
+public class ApiAuthenticationProvider implements AuthenticationProvider {
+
+    private final PixelMeetApiClient api;
+
+<span class="fc" id="L24">    public ApiAuthenticationProvider(PixelMeetApiClient api) {</span>
+<span class="fc" id="L25">        this.api = api;</span>
+<span class="fc" id="L26">    }</span>
+
+    @Override
+    public Authentication authenticate(Authentication authentication) {
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        String usuario = authentication.getName() == null ? &quot;&quot; : authentication.getName().trim();</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        String clave = authentication.getCredentials() == null ? &quot;&quot; : authentication.getCredentials().toString();</span>
+<span class="fc bfc" id="L32" title="All 4 branches covered.">        if (usuario.isEmpty() || clave.isEmpty()) {</span>
+<span class="fc" id="L33">            throw new BadCredentialsException(&quot;Credenciales incompletas&quot;);</span>
+        }
+        try {
+<span class="fc" id="L36">            LoginResponse r = api.login(usuario, clave);</span>
+<span class="fc" id="L37">            ApiUser principal = new ApiUser(r.username(), r.nombre(), r.roles(), r.token(), r.expiraEn());</span>
+<span class="fc" id="L38">            var authorities = r.roles().stream().map(rol -&gt; new SimpleGrantedAuthority(&quot;ROLE_&quot; + rol)).toList();</span>
+            // La clave no se conserva (credentials = null).
+<span class="fc" id="L40">            return UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);</span>
+<span class="fc" id="L41">        } catch (ApiException ex) {</span>
+<span class="fc bfc" id="L42" title="All 3 branches covered.">            throw switch (ex.getTipo()) {</span>
+<span class="fc" id="L43">                case NO_AUTENTICADO, VALIDACION -&gt; new BadCredentialsException(&quot;Credenciales inválidas&quot;);</span>
+<span class="fc" id="L44">                case DEMASIADOS_INTENTOS -&gt; new LockedException(ex.getMessage());</span>
+<span class="fc" id="L45">                default -&gt; new AuthenticationServiceException(&quot;Servicio no disponible&quot;, ex);</span>
+            };
+        }
+    }
+
+    @Override
+    public boolean supports(Class&lt;?&gt; authentication) {
+<span class="fc" id="L52">        return UsernamePasswordAuthenticationToken.class.isAssignableFrom(authentication);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
